@@ -162,7 +162,11 @@ let windowHooked = false;
 
 async function countPending() {
   let n = tombstones().length;
-  for (const sp of SPECS) if (sp.push) n += await tableOf(sp.local).where('_dirty').equals(1).count();
+  for (const sp of SPECS) {
+    if (!sp.push) continue;
+    const rows = tableOf(sp.local).where('_dirty').equals(1);
+    n += sp.only ? (await rows.toArray()).filter(sp.only).length : await rows.count();
+  }
   return n;
 }
 
