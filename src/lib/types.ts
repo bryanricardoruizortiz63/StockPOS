@@ -252,3 +252,16 @@ export interface Notice {
 }
 
 export interface Setting { key: string; value: unknown }
+
+/** Movimiento de inventario: entrada, ajuste, transferencia o anulación. Queda quién lo hizo. */
+export interface StockMove {
+  id: string;
+  storeId: string;
+  productId: string;
+  delta: number;
+  reason: 'initial' | 'restock' | 'adjust' | 'transfer-in' | 'transfer-out' | 'void';
+  userId: string;
+  at: number;
+}
+
+export interface StoreSecret { id: string; punchSecret: string }
