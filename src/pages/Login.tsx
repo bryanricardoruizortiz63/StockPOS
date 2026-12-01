@@ -6,6 +6,8 @@ import { loginWithPasskey, loginWithSecret } from '../lib/auth';
 import { biometricsAvailable } from '../lib/webauthn';
 import { useSession } from '../lib/session';
 import { AuthLayout } from './AuthLayout';
+import { CLOUD } from '../lib/config';
+import { cloudSignIn } from '../lib/cloudAuth';
 
 export function LoginPage() {
   const { signIn } = useSession();
@@ -14,14 +16,14 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'pw' | 'bio' | null>(null);
   const [bio, setBio] = useState(false);
-  useEffect(() => { biometricsAvailable().then(setBio); }, []);
+  useEffect(() => { if (!CLOUD) void biometricsAvailable().then(setBio); }, []);
 
   const remember = () => { try { localStorage.setItem('stockpos.lastEmail', email.trim()); } catch { /* */ } };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null); setBusy('pw');
-    try { const u = await loginWithSecret(email, secret); remember(); signIn(u); }
+    try { const u = CLOUD ? await cloudSignIn(email, secret) : await loginWithSecret(email, secret); remember(); signIn(u); }
     catch (err) { setError(errMsg(err)); setSecret(''); }
     finally { setBusy(null); }
   }

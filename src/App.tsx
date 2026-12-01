@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useSession } from './lib/session';
 import { isSetUp } from './lib/setup';
+import { CLOUD } from './lib/config';
+import { needsSetup } from './lib/cloudAuth';
 import { Shell } from './components/Shell';
 import { LoginPage } from './pages/Login';
 import { SetupPage } from './pages/Setup';
@@ -38,12 +40,17 @@ function AdminOnly({ children }: { children: ReactNode }) {
 }
 
 export function App() {
-  const { ready, user, store, mfaPending } = useSession();
+  const { ready, user, store, mfaPending, license, signOut } = useSession();
   const loc = useLocation();
   const [setUp, setSetUp] = useState<boolean | null>(null);
-  useEffect(() => { isSetUp().then(setSetUp); }, [user]);
+  useEffect(() => {
+    if (!CLOUD) { void isSetUp().then(setSetUp); return; }
+    // Sin internet se asume que ya está configurado (la app funciona con lo guardado).
+    needsSetup().then((n) => setSetUp(!n)).catch(() => setSetUp(true));
+  }, [user]);
 
   if (loc.pathname === '/verificar' && !user) return <VerifyPage standalone />;
+  if (CLOUD && license && !license.ok) return <LicenseBlocked message={license.message} onSignOut={user ? signOut : undefined} />;
   if (!ready || setUp === null) return <Spinner />;
   if (!setUp) return <SetupPage onDone={() => setSetUp(true)} />;
   if (!user) return <LoginPage />;
@@ -82,5 +89,17 @@ export function App() {
         </Route>
       </Routes>
     </Suspense>
+  );
+}
+
+function LicenseBlocked({ message, onSignOut }: { message: string | null; onSignOut?: () => Promise<void> }) {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-adoquin px-6 text-center text-on-adoquin">
+      <div className="max-w-md">
+        <p className="text-2xl font-bold">StockPOS no está disponible</p>
+        <p className="mt-3 text-on-adoquin-2">{message || 'El período de prueba terminó. Comunícate con tu proveedor para activar la licencia. Tus datos están guardados.'}</p>
+        {onSignOut && <button onClick={() => void onSignOut()} className="mt-8 rounded-xl bg-cal px-5 py-3 font-semibold text-ink">Cerrar sesión</button>}
+      </div>
+    </div>
   );
 }

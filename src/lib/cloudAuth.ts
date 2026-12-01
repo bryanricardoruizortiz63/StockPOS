@@ -1,0 +1,97 @@
+import { supabase, callFn, CloudError } from './cloud';
+import { db, FROM_SERVER, resetLocalDb } from './db';
+import { clearSyncMarks, stopSync, syncNow } from './sync';
+import { dayKey } from './util';
+import type { User } from './types';
+
+/** Autenticación en la nube (Supabase Auth). Contraseñas y MFA las guarda Supabase, no el dispositivo. */
+
+const MFA_DAY = (uid: string) => `stockpos.mfaDay.${uid}`;
+export const mfaDoneToday = (uid: string) => { try { return localStorage.getItem(MFA_DAY(uid)) === dayKey(); } catch { return false; } };
+export const markMfaToday = (uid: string) => { try { localStorage.setItem(MFA_DAY(uid), dayKey()); } catch { /* */ } };
+
+export async function loadProfile(uid: string): Promise<User | undefined> {
+  const { data } = await supabase.from('profiles').select('data').eq('id', uid).maybeSingle();
+  if (!data) return undefined;
+  const profile = data.data as User;
+  await db.users.put({ ...profile, [FROM_SERVER]: true } as User);
+  return profile;
+}
+
+export async function cloudSignIn(email: string, password: string): Promise<User> {
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+  if (error || !data.user) {
+    if (error?.message?.toLowerCase().includes('banned')) throw new Error('Esta cuenta está desactivada. Habla con tu administrador.');
+    if (error && /fetch|network/i.test(error.message)) throw new Error('Sin conexión. Para entrar la primera vez necesitas internet.');
+    throw new Error('Correo o contraseña incorrectos.');
+  }
+  const profile = await loadProfile(data.user.id);
+  if (!profile) {
+    await supabase.auth.signOut();
+    throw new Error('Tu cuenta no tiene acceso a StockPOS, o el período de prueba terminó.');
+  }
+  if (profile.active === false) {
+    await supabase.auth.signOut();
+    throw new Error('Esta cuenta está desactivada. Habla con tu administrador.');
+  }
+  return profile;
+}
+
+/** Cierra sesión: sube lo pendiente y borra los datos locales del dispositivo. */
+export async function cloudSignOut() {
+  try { await syncNow(); } catch { /* sin internet: lo pendiente se pierde solo si se borra */ }
+  stopSync();
+  await supabase.auth.signOut();
+  await resetLocalDb();
+  clearSyncMarks();
+}
+
+export async function currentAal(): Promise<'aal1' | 'aal2' | null> {
+  const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  return (data?.currentLevel as 'aal1' | 'aal2' | null) ?? null;
+}
+
+export async function totpFactor() {
+  const { data } = await supabase.auth.mfa.listFactors();
+  return data?.totp?.find((f) => f.status === 'verified');
+}
+
+/** Empieza a registrar Microsoft Authenticator. Devuelve el QR (SVG) y la clave. */
+export async function enrollTotp() {
+  const { data: list } = await supabase.auth.mfa.listFactors();
+  for (const f of list?.all ?? []) if (f.factor_type === 'totp' && f.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: f.id });
+  const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `StockPOS ${Date.now()}` });
+  if (error || !data) throw new Error('No se pudo iniciar la configuración. Intenta de nuevo.');
+  return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+
+export async function verifyTotpCode(factorId: string, code: string, uid: string) {
+  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\s/g, '') });
+  if (error) throw new Error('Código incorrecto o vencido.');
+  markMfaToday(uid);
+}
+
+export async function needsSetup(): Promise<boolean> {
+  const r = await callFn<{ needsSetup: boolean }>('setup', undefined, 'GET');
+  return r.needsSetup;
+}
+
+export async function cloudSetup(input: { adminName: string; email: string; password: string; storeName: string; ivuRate: number; color: string }) {
+  await callFn('setup', input);
+  return cloudSignIn(input.email, input.password);
+}
+
+// ---------- Usuarios (solo admin verificado) ----------
+export async function cloudCreateUser(input: Record<string, unknown>): Promise<User> {
+  const r = await callFn<{ profile: User }>('users', { action: 'create', ...input });
+  await db.users.put({ ...r.profile, [FROM_SERVER]: true } as User);
+  return r.profile;
+}
+export const cloudSetPassword = (userId: string, password: string) => callFn('users', { action: 'set_password', userId, password });
+export async function cloudSetActive(userId: string, active: boolean) {
+  await callFn('users', { action: 'set_active', userId, active });
+  const u = await db.users.get(userId);
+  if (u) await db.users.put({ ...u, active, [FROM_SERVER]: true } as User);
+}
+
+export { CloudError };
