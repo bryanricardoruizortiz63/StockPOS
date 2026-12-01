@@ -9,6 +9,7 @@ import { createStore } from '../lib/setup';
 import { stickerPayload } from '../lib/timeclock';
 import { nfcSupported, writeTag } from '../lib/nfc';
 import { newTotpSecret } from '../lib/totp';
+import { CLOUD } from '../lib/config';
 import { pct } from '../lib/money';
 import type { FacadeColor, Store } from '../lib/types';
 import { Banner, Button, Field, Input, PageHeader, Panel, Sheet } from '../components/ui';
@@ -114,7 +115,8 @@ function PunchSetup({ store, onClose }: { store: Store; onClose: () => void }) {
   const [writing, setWriting] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const live = useLiveQuery(() => db.stores.get(store.id), [store.id]) ?? store;
-  useEffect(() => { stickerPayload(live).then((p) => QRCode.toDataURL(p, { width: 480, margin: 1 })).then(setQr); }, [live]);
+  const secretRow = useLiveQuery(() => db.storeSecrets.get(store.id), [store.id]);
+  useEffect(() => { stickerPayload(live).then((p) => QRCode.toDataURL(p, { width: 480, margin: 1 })).then(setQr).catch(() => setQr('')); }, [live, secretRow]);
   useEffect(() => () => abort.current?.abort(), []);
 
   async function program() {
@@ -125,7 +127,8 @@ function PunchSetup({ store, onClose }: { store: Store; onClose: () => void }) {
   }
   async function rotate() {
     if (!confirm('Esto invalida TODOS los stickers y QR impresos de esta tienda. Tendrás que programarlos de nuevo. ¿Seguir?')) return;
-    await db.stores.update(store.id, { punchSecret: newTotpSecret() });
+    if (CLOUD) await db.storeSecrets.put({ id: store.id, punchSecret: newTotpSecret() });
+    else await db.stores.update(store.id, { punchSecret: newTotpSecret() });
     toast('Código renovado');
   }
   function print() {

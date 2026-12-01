@@ -10,6 +10,7 @@ import { useActive } from '../lib/session';
 import { asset, clsx } from '../lib/util';
 import { Sheet } from './ui';
 import { ArchivePrompt } from './ArchivePrompt';
+import { SyncBadge } from './SyncBadge';
 
 interface NavItem { to: string; label: string; icon: ReactNode; admin?: boolean; employee?: boolean; mobile?: boolean }
 
@@ -79,6 +80,7 @@ function FacadeBand() {
           <span className="sm:hidden">{shift ? 'Turno' : 'Sin turno'}</span>
           <span className="hidden sm:inline">{shift ? 'Turno abierto' : 'Sin turno'}</span>
         </button>
+        <SyncBadge />
         <button onClick={() => nav('/avisos')} className="relative grid size-10 place-items-center rounded-full hover:bg-white/40" aria-label={`Avisos${unread ? `, ${unread} sin leer` : ''}`}>
           <Bell className="size-5" />
           {unread > 0 && <span className="num absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-bad px-1 text-[11px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}

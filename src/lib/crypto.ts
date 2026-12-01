@@ -1,4 +1,6 @@
-import { getSetting, setSetting } from './db';
+import { db, FROM_SERVER, getSetting, setSetting } from './db';
+import { CLOUD } from './config';
+import { callFn } from './cloud';
 
 const enc = new TextEncoder();
 
@@ -63,8 +65,24 @@ let cached: { pub: CryptoKey; priv: CryptoKey; publicJwk: JsonWebKey } | null = 
 const ALG = { name: 'ECDSA', namedCurve: 'P-256' } as const;
 const SIGN = { name: 'ECDSA', hash: 'SHA-256' } as const;
 
+/** Nube: solo la llave pública vive en el dispositivo; firmar lo hace el servidor. */
+async function cloudPublicJwk(): Promise<JsonWebKey> {
+  let jwk = await getSetting<JsonWebKey>('publicKey');
+  if (!jwk) {
+    jwk = (await callFn<{ publicKey: JsonWebKey }>('verify', undefined, 'GET', '?publicKey=1')).publicKey;
+    await db.settings.put({ key: 'publicKey', value: jwk, [FROM_SERVER]: true } as never);
+  }
+  return jwk;
+}
+
 export async function systemKeys() {
   if (cached) return cached;
+  if (CLOUD) {
+    const publicJwk = await cloudPublicJwk();
+    const pub = await crypto.subtle.importKey('jwk', { ...publicJwk, key_ops: ['verify'] }, ALG, true, ['verify']);
+    cached = { pub, priv: undefined as unknown as CryptoKey, publicJwk };
+    return cached;
+  }
   let rec = await getSetting<KeyPairRecord>('signingKey');
   if (!rec) {
     const kp = await crypto.subtle.generateKey(ALG, true, ['sign', 'verify']);
@@ -83,6 +101,7 @@ export async function systemKeys() {
 export function resetKeyCache() { cached = null; }
 
 export async function signHash(hashHex: string): Promise<string> {
+  if (CLOUD) throw new Error('En la nube las firmas las hace el servidor.');
   const { priv } = await systemKeys();
   return b64(await crypto.subtle.sign(SIGN, priv, enc.encode(hashHex)));
 }

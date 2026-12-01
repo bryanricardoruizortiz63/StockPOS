@@ -10,6 +10,7 @@ import { pairPunches } from '../lib/payroll';
 import { addDays, dayKey, downloadBlob, fmtDateTime } from '../lib/util';
 import { Badge, Banner, Button, Field, Input, PageHeader, Panel, Select, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
+import { CLOUD } from '../lib/config';
 
 const startTs = (d: string) => new Date(`${d}T00:00:00-04:00`).getTime();
 const endTs = (d: string) => new Date(`${d}T23:59:59.999-04:00`).getTime();
@@ -108,7 +109,7 @@ function ManualPunch({ open, onClose, employees }: { open: boolean; onClose: () 
   async function save() {
     if (!emp || !note.trim()) return toast('Elige el empleado y explica la corrección.', 'bad');
     try {
-      await recordPunch({ storeId: store.id, employeeId: emp, method: 'manual', type, at: new Date(when + ':00-04:00').getTime(), note: `${note.trim()} (por ${user.name})` });
+      await recordPunch({ storeId: store.id, employeeId: emp, method: 'manual', type, at: new Date(when + ':00-04:00').getTime(), note: CLOUD ? note.trim() : `${note.trim()} (por ${user.name})` });
       toast('Ponche manual registrado'); onClose(); setNote('');
     } catch (e) { toast(errMsg(e), 'bad'); }
   }

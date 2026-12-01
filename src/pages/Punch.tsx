@@ -11,6 +11,7 @@ import type { Punch } from '../lib/types';
 import { Badge, Button, PageHeader, Panel } from '../components/ui';
 import { Scanner } from '../components/Scanner';
 import { errMsg } from '../components/toast';
+import { CLOUD } from '../lib/config';
 
 type Step = 'idle' | 'nfc' | 'locating' | 'saving';
 
@@ -29,6 +30,16 @@ export default function PunchPage() {
   async function complete(payload: string, method: 'nfc' | 'qr' | 'kiosk') {
     setError(null);
     try {
+      if (CLOUD) {
+        // El servidor valida el código, la geocerca y firma el ponche.
+        let location;
+        if (store.geofence) { setStep('locating'); location = await getLocation(); }
+        setStep('saving');
+        const p = await recordPunch({ storeId: store.id, employeeId: user.id, method, location, payload });
+        navigator.vibrate?.([30, 40, 30]);
+        setOk(p);
+        return;
+      }
       const kind = await validatePresence(payload, store);
       let location, dist;
       if (store.geofence) {

@@ -12,6 +12,10 @@ import { emailBackendConfigured } from '../lib/notify';
 import { loadDemoData } from '../lib/setup';
 import { setPassword, validatePassword } from '../lib/auth';
 import { fmtDate } from '../lib/util';
+import { CLOUD } from '../lib/config';
+import { supabase } from '../lib/cloud';
+import { totpFactor } from '../lib/cloudAuth';
+import { devicePasskeys, saveDevicePasskeys } from '../lib/webauthn';
 import { Button, Field, Input, PageHeader, Panel, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
 
@@ -31,23 +35,37 @@ export default function SettingsPage() {
   const [bio, setBio] = useState(false);
   const [totp, setTotp] = useState(false);
   const [pw, setPw] = useState('');
-  useEffect(() => { keyFingerprint().then(setFp); biometricsAvailable().then(setBio); }, []);
+  const [cloudTotp, setCloudTotp] = useState(false);
+  const [devKeys, setDevKeys] = useState(() => (CLOUD ? devicePasskeys(user.id) : []));
+  useEffect(() => {
+    keyFingerprint().then(setFp).catch(() => setFp('—'));
+    biometricsAvailable().then(setBio);
+    if (CLOUD) void totpFactor().then((f) => setCloudTotp(!!f));
+  }, []);
+  const passkeys = CLOUD ? devKeys : user.passkeys ?? [];
+  const hasTotp = CLOUD ? cloudTotp : !!user.totpSecret;
 
   async function addPasskey() {
     try {
-      const pk = await registerPasskey(user, `Dispositivo ${user.passkeys.length + 1}`);
-      await db.users.update(user.id, { passkeys: [...user.passkeys, pk] });
+      const pk = await registerPasskey(user, `Dispositivo ${passkeys.length + 1}`);
+      if (CLOUD) { const next = [...devKeys, pk]; saveDevicePasskeys(user.id, next); setDevKeys(next); }
+      else await db.users.update(user.id, { passkeys: [...passkeys, pk] });
       toast('Biometría registrada');
     } catch (e) { toast(errMsg(e), 'bad'); }
   }
   async function removePasskey(id: string) {
-    if (user.passkeys.length === 1 && !user.totpSecret) return toast('Necesitas al menos un método de verificación.', 'bad');
-    await db.users.update(user.id, { passkeys: user.passkeys.filter((p) => p.id !== id) });
+    if (CLOUD) { const next = devKeys.filter((p) => p.id !== id); saveDevicePasskeys(user.id, next); setDevKeys(next); return; }
+    if (passkeys.length === 1 && !user.totpSecret) return toast('Necesitas al menos un método de verificación.', 'bad');
+    await db.users.update(user.id, { passkeys: passkeys.filter((p) => p.id !== id) });
   }
   async function changePw() {
     const e = validatePassword(pw);
     if (e) return toast(e, 'bad');
-    await setPassword(user.id, pw); setPw(''); toast('Contraseña cambiada');
+    if (CLOUD) {
+      const { error } = await supabase.auth.updateUser({ password: pw });
+      if (error) return toast('No se pudo cambiar la contraseña. Intenta de nuevo.', 'bad');
+    } else await setPassword(user.id, pw);
+    setPw(''); toast('Contraseña cambiada');
   }
 
   return (
@@ -57,13 +75,13 @@ export default function SettingsPage() {
         <ul>
           <li className="flex flex-wrap items-center gap-3 border-b border-line/60 px-5 py-4">
             <KeyRound className="size-5 text-facade-deep" />
-            <div className="min-w-0 flex-1"><p className="font-semibold">Microsoft Authenticator</p><p className="text-sm text-ink-2">{user.totpSecret ? 'Activo. Se pide una vez al día.' : 'No configurado.'}</p></div>
-            <Button size="sm" variant="secondary" onClick={() => setTotp(true)}>{user.totpSecret ? 'Cambiar' : 'Configurar'}</Button>
+            <div className="min-w-0 flex-1"><p className="font-semibold">Microsoft Authenticator</p><p className="text-sm text-ink-2">{hasTotp ? 'Activo. Se pide una vez al día.' : 'No configurado.'}</p></div>
+            {!CLOUD && <Button size="sm" variant="secondary" onClick={() => setTotp(true)}>{hasTotp ? 'Cambiar' : 'Configurar'}</Button>}
           </li>
-          {user.passkeys.map((p) => (
+          {passkeys.map((p) => (
             <li key={p.id} className="flex items-center gap-3 border-b border-line/60 px-5 py-4">
               <Fingerprint className="size-5 text-facade-deep" />
-              <div className="min-w-0 flex-1"><p className="font-semibold">{p.label}</p><p className="text-sm text-ink-2">Face ID / huella · desde {fmtDate(p.createdAt)}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-semibold">{p.label}</p><p className="text-sm text-ink-2">Face ID / huella{CLOUD ? ' en este dispositivo' : ''} · desde {fmtDate(p.createdAt)}</p></div>
               <Button size="sm" variant="ghost" aria-label="Quitar" onClick={() => removePasskey(p.id)}><Trash2 className="size-4" /></Button>
             </li>
           ))}

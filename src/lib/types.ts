@@ -14,7 +14,8 @@ export interface Store {
   /** Reglas de alerta por categoría: categoría → umbral */
   categoryThresholds: Record<string, number>;
   /** Secreto base32 para stickers NFC y QR dinámico de ponches */
-  punchSecret: string;
+  /** Solo en modo local; en la nube vive en storeSecrets (solo admin). */
+  punchSecret?: string;
   geofence?: { lat: number; lng: number; radiusM: number };
   createdAt: number;
 }
