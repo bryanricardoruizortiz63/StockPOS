@@ -128,3 +128,8 @@ export async function verifyTotp(secret: string, token: string, period = 30, win
   for (let w = -window; w <= window; w++) if ((await hotp(secret, c + w)) === token) return true;
   return false;
 }
+
+/** Código TOTP vigente (para el QR del reloj de ponche). */
+export async function totpNow(secret: string, period = 30) {
+  return hotp(secret, Math.floor(Date.now() / 1000 / period));
+}
