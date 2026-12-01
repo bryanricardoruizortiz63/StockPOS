@@ -51,7 +51,7 @@ export default function PunchesPage() {
     <>
       <PageHeader title="Ponches" description="Cada ponche va firmado y encadenado al anterior. Si alguien lo altera, la verificación lo detecta."
         actions={<>
-          <Link to="/kiosko"><Button variant="secondary" icon={<MonitorSmartphone className="size-4" />}>Pantalla de QR</Button></Link>
+          {!CLOUD && <Link to="/kiosko"><Button variant="secondary" icon={<MonitorSmartphone className="size-4" />}>Pantalla de QR</Button></Link>}
           <Button variant="secondary" onClick={() => setManual(true)} icon={<Plus className="size-4" />}>Ponche manual</Button>
         </>} />
       {chain && (chain.ok

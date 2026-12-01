@@ -5,6 +5,11 @@ import { useSession } from './lib/session';
 import { isSetUp } from './lib/setup';
 import { CLOUD } from './lib/config';
 import { needsSetup } from './lib/cloudAuth';
+import { thisKiosk, type KioskDevice } from './lib/kioskDevice';
+import { ClockPage } from './pages/Clock';
+
+const CLOCK_KEY = 'stockpos.clockMode';
+const clockRemembered = () => { try { return localStorage.getItem(CLOCK_KEY) === '1'; } catch { return false; } };
 import { Shell } from './components/Shell';
 import { LoginPage } from './pages/Login';
 import { SetupPage } from './pages/Setup';
@@ -43,6 +48,13 @@ export function App() {
   const { ready, user, store, mfaPending, license, signOut } = useSession();
   const loc = useLocation();
   const [setUp, setSetUp] = useState<boolean | null>(null);
+  const [kiosk, setKiosk] = useState<KioskDevice | null | undefined>(CLOUD ? undefined : null);
+  const [clock, setClock] = useState(clockRemembered);
+  useEffect(() => { if (CLOUD) void thisKiosk().then((d) => setKiosk(d ?? null)); }, [user]);
+  const openClock = (on: boolean) => {
+    try { if (on) localStorage.setItem(CLOCK_KEY, '1'); else localStorage.removeItem(CLOCK_KEY); } catch { /* */ }
+    setClock(on);
+  };
   useEffect(() => {
     if (!CLOUD) { void isSetUp().then(setSetUp); return; }
     // Sin internet se asume que ya está configurado (la app funciona con lo guardado).
@@ -50,10 +62,12 @@ export function App() {
   }, [user]);
 
   if (loc.pathname === '/verificar' && !user) return <VerifyPage standalone />;
+  // Tableta autorizada en modo reloj: no necesita sesión y vuelve sola al reloj si se reinicia.
+  if (kiosk && (clock || loc.pathname === '/reloj')) return <ClockPage device={kiosk} onExit={() => openClock(false)} />;
   if (CLOUD && license && !license.ok) return <LicenseBlocked message={license.message} onSignOut={user ? signOut : undefined} />;
-  if (!ready || setUp === null) return <Spinner />;
+  if (!ready || setUp === null || kiosk === undefined) return <Spinner />;
   if (!setUp) return <SetupPage onDone={() => setSetUp(true)} />;
-  if (!user) return <LoginPage />;
+  if (!user) return <LoginPage kiosk={kiosk ?? undefined} onClock={() => openClock(true)} />;
   if (mfaPending) return <MfaPage />;
   if (!store) return <div className="p-8 text-center text-ink-2">No tienes tiendas asignadas. Pide al administrador que te asigne una.</div>;
 

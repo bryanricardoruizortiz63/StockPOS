@@ -266,3 +266,6 @@ export interface StockMove {
 }
 
 export interface StoreSecret { id: string; punchSecret: string }
+
+/** Tableta autorizada como reloj de ponche (registro en el servidor; solo admin). */
+export interface KioskDeviceRow { id: string; storeId: string; name: string; createdAt: number; createdBy: string; revoked: boolean; lastSeen?: number }

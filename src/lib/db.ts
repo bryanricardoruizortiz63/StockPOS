@@ -1,14 +1,14 @@
 import Dexie, { type DBCore, type DBCoreMutateRequest, type Table } from 'dexie';
 import type {
   Store, User, Product, Sale, PaymentAttempt, Shift, Punch, Schedule, DeductionType,
-  Bonus, PayStub, CertRequest, SignedDoc, OutboxMail, Notice, Setting, StockMove, StoreSecret,
+  Bonus, PayStub, CertRequest, SignedDoc, OutboxMail, Notice, Setting, StockMove, StoreSecret, KioskDeviceRow,
 } from './types';
 import { CLOUD, PROJECT_REF } from './config';
 
 /** Tablas que se sincronizan con Supabase (ver sync.ts). */
 export const SYNCED = new Set([
   'stores', 'storeSecrets', 'users', 'products', 'stockMoves', 'sales', 'payments', 'shifts', 'punches',
-  'schedules', 'deductions', 'bonuses', 'payStubs', 'certRequests', 'docs', 'outbox', 'notices', 'settings',
+  'schedules', 'deductions', 'bonuses', 'payStubs', 'certRequests', 'docs', 'outbox', 'notices', 'settings', 'kioskDevices',
 ]);
 
 /** Marca en un objeto que viene del servidor: se guarda limpio y no se vuelve a subir. */
@@ -76,6 +76,7 @@ export class StockDB extends Dexie {
   settings!: Table<Setting, string>;
   stockMoves!: Table<StockMove, string>;
   storeSecrets!: Table<StoreSecret, string>;
+  kioskDevices!: Table<KioskDeviceRow, string>;
 
   constructor(name = 'stockpos') {
     super(name);
@@ -118,6 +119,7 @@ export class StockDB extends Dexie {
       stockMoves: 'id, storeId, productId, at, _dirty',
       storeSecrets: 'id, _dirty',
     });
+    this.version(3).stores({ kioskDevices: 'id, storeId, _dirty' });
     this.use({ stack: 'dbcore', name: 'sync', create: syncMiddleware });
   }
 }

@@ -44,6 +44,7 @@ export const SPECS: Spec[] = [
   { local: 'certRequests', remote: 'cert_requests', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId) }), push: true },
   { local: 'docs', remote: 'docs', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.kind) }), push: false },
   { local: 'outbox', remote: 'outbox', key: 'id', cols: () => ({}), push: true, strip: ['attachment'] },
+  { local: 'kioskDevices', remote: 'kiosk_devices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy), kind: 'kiosk' }), push: true },
   { local: 'notices', remote: 'notices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.userId), kind: s(r.forRole) }), push: true },
 ];
 
