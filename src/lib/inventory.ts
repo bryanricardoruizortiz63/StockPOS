@@ -1,6 +1,13 @@
 import { db } from './db';
 import { uid } from './util';
-import type { Product, Store } from './types';
+import { actor } from './actor';
+import type { Product, StockMove, Store } from './types';
+
+/** Registra un movimiento (debe llamarse dentro de una transacción que incluya stockMoves). */
+export async function recordMove(storeId: string, productId: string, delta: number, reason: StockMove['reason']) {
+  if (!delta) return;
+  await db.stockMoves.add({ id: uid(), storeId, productId, delta, reason, userId: actor(), at: Date.now() });
+}
 
 /** Umbral efectivo: producto → categoría → tienda. */
 export function effectiveThreshold(p: Product, store: Store): number {
@@ -39,21 +46,29 @@ export async function saveProduct(input: ProductInput, id?: string): Promise<Pro
   if (dup && dup.id !== id) throw new Error(`Ese código ya pertenece a "${dup.description}".`);
   const now = Date.now();
   if (id) {
-    await db.products.update(id, { ...input, barcode, updatedAt: now });
+    await db.transaction('rw', db.products, db.stockMoves, async () => {
+      const before = await db.products.get(id);
+      await db.products.update(id, { ...input, barcode, updatedAt: now });
+      if (before) await recordMove(input.storeId, id, input.quantity - before.quantity, 'adjust');
+    });
     return (await db.products.get(id))!;
   }
   const p: Product = { ...input, barcode, description: input.description.trim(), id: uid(), createdAt: now, updatedAt: now };
-  await db.products.add(p);
+  await db.transaction('rw', db.products, db.stockMoves, async () => {
+    await db.products.add(p);
+    await recordMove(p.storeId, p.id, p.quantity, 'initial');
+  });
   return p;
 }
 
 export async function adjustStock(productId: string, delta: number) {
-  await db.transaction('rw', db.products, async () => {
+  await db.transaction('rw', db.products, db.stockMoves, async () => {
     const p = await db.products.get(productId);
     if (!p) throw new Error('Producto no encontrado');
     const q = p.quantity + delta;
     if (q < 0) throw new Error('La cantidad no puede quedar negativa.');
     await db.products.update(productId, { quantity: q, updatedAt: Date.now() });
+    await recordMove(p.storeId, productId, delta, delta > 0 ? 'restock' : 'adjust');
   });
 }
 
@@ -69,7 +84,7 @@ export async function transferProducts(
   productIds: string[], toStoreId: string, mode: TransferMode, qtyById: Record<string, number> = {},
 ) {
   let created = 0, updated = 0;
-  await db.transaction('rw', db.products, async () => {
+  await db.transaction('rw', db.products, db.stockMoves, async () => {
     for (const pid of productIds) {
       const src = await db.products.get(pid);
       if (!src || src.storeId === toStoreId) continue;
@@ -83,6 +98,7 @@ export async function transferProducts(
         if (mode === 'catalog') Object.assign(patch, { salePrice: src.salePrice, marketPrice: src.marketPrice, photo: src.photo, category: src.category });
         if (mode === 'stock') patch.quantity = existing.quantity + moveQty;
         await db.products.update(existing.id, patch);
+        if (mode === 'stock') await recordMove(toStoreId, existing.id, moveQty, 'transfer-in');
         updated++;
       } else {
         const base: Product = {
@@ -92,9 +108,13 @@ export async function transferProducts(
         };
         if (mode !== 'description') Object.assign(base, { marketPrice: src.marketPrice, photo: src.photo, category: src.category, alertThreshold: src.alertThreshold });
         await db.products.add(base);
+        await recordMove(toStoreId, base.id, moveQty, 'transfer-in');
         created++;
       }
-      if (mode === 'stock') await db.products.update(src.id, { quantity: src.quantity - moveQty, updatedAt: now });
+      if (mode === 'stock') {
+        await db.products.update(src.id, { quantity: src.quantity - moveQty, updatedAt: now });
+        await recordMove(src.storeId, src.id, -moveQty, 'transfer-out');
+      }
     }
   });
   return { created, updated };

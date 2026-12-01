@@ -2,6 +2,7 @@ import { db } from './db';
 import { createUser } from './auth';
 import { ensureBuiltinDeductions } from './payroll';
 import { newTotpSecret } from './totp';
+import { recordMove } from './inventory';
 import { uid } from './util';
 import type { FacadeColor, Store } from './types';
 
@@ -42,7 +43,11 @@ export async function loadDemoData(storeId: string) {
     ['0011110838285', 'Leche Suiza 1/2 galón', 'Lácteos', 459, 6],
   ];
   const now = Date.now();
-  await db.products.bulkAdd(items.map(([barcode, description, category, salePrice, quantity, marketPrice]) => ({
+  const products = items.map(([barcode, description, category, salePrice, quantity, marketPrice]) => ({
     id: uid(), storeId, barcode, description: `${description}`, category, salePrice, quantity, marketPrice, createdAt: now, updatedAt: now,
-  })));
+  }));
+  await db.transaction('rw', db.products, db.stockMoves, async () => {
+    await db.products.bulkAdd(products);
+    for (const p of products) await recordMove(storeId, p.id, p.quantity, 'initial');
+  });
 }
