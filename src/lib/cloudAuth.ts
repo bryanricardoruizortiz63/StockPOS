@@ -66,9 +66,13 @@ export async function enrollTotp() {
 }
 
 export async function verifyTotpCode(factorId: string, code: string, uid: string) {
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\s/g, '') });
-  if (error) throw new Error('Código incorrecto o vencido.');
-  markMfaToday(uid);
+  // Si la red cambia de IP entre el desafío y la verificación (datos móviles), Supabase lo rechaza: se reintenta.
+  for (let i = 0; i < 4; i++) {
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\s/g, '') });
+    if (!error) { markMfaToday(uid); return; }
+    if ((error as { code?: string }).code !== 'mfa_ip_address_mismatch') break;
+  }
+  throw new Error('Código incorrecto o vencido.');
 }
 
 export async function needsSetup(): Promise<boolean> {
