@@ -109,3 +109,12 @@ export async function verifyWithPasskey(passkeys: Passkey[]): Promise<boolean> {
   const key = await crypto.subtle.importKey('spki', fromB64(pk.publicKey), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   return crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, sig, signed);
 }
+
+/** Face ID / huella registrados en ESTE dispositivo (modo nube: no se suben al servidor). */
+const PK_KEY = (uid: string) => `stockpos.passkeys.${uid}`;
+export function devicePasskeys(uid: string): Passkey[] {
+  try { return JSON.parse(localStorage.getItem(PK_KEY(uid)) || '[]'); } catch { return []; }
+}
+export function saveDevicePasskeys(uid: string, list: Passkey[]) {
+  try { localStorage.setItem(PK_KEY(uid), JSON.stringify(list)); } catch { /* */ }
+}

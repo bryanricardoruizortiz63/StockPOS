@@ -9,6 +9,10 @@ import { createStore } from '../lib/setup';
 import { stickerPayload } from '../lib/timeclock';
 import { nfcSupported, writeTag } from '../lib/nfc';
 import { newTotpSecret } from '../lib/totp';
+import { CLOUD } from '../lib/config';
+import { forgetThisDevice, registerThisDevice, thisKiosk } from '../lib/kioskDevice';
+import { syncNow } from '../lib/sync';
+import { fmtDateTime } from '../lib/util';
 import { pct } from '../lib/money';
 import type { FacadeColor, Store } from '../lib/types';
 import { Banner, Button, Field, Input, PageHeader, Panel, Sheet } from '../components/ui';
@@ -108,13 +112,66 @@ function StoreSheet({ store, onClose }: { store: Store | null; onClose: () => vo
   );
 }
 
+/** Tabletas autorizadas como reloj de ponche: se autoriza una vez y luego funciona sin sesión. */
+function ClockDevices({ store }: { store: Store }) {
+  const toast = useToast();
+  const devices = useLiveQuery(() => db.kioskDevices.where('storeId').equals(store.id).toArray(), [store.id]) ?? [];
+  const [mine, setMine] = useState<string | null>(null);
+  const [name, setName] = useState('Tableta de la entrada');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void thisKiosk().then((d) => setMine(d?.deviceId ?? null)); }, []);
+  async function authorize() {
+    setBusy(true);
+    try {
+      const d = await registerThisDevice(store.id, name);
+      setMine(d.deviceId);
+      toast('Esta tableta ya es el reloj de ponche. Funciona sin iniciar sesión.');
+      void syncNow();
+    } catch (e) { toast(errMsg(e), 'bad'); } finally { setBusy(false); }
+  }
+  async function revoke(id: string) {
+    if (!confirm('¿Revocar esta tableta? Dejará de mostrar el QR de inmediato.')) return;
+    const d = await db.kioskDevices.get(id);
+    if (d) await db.kioskDevices.put({ ...d, revoked: true });
+    if (id === mine) { await forgetThisDevice(); setMine(null); }
+    toast('Tableta revocada');
+  }
+  const active = devices.filter((d) => !d.revoked);
+  return (
+    <div className="mt-4 flex flex-col gap-3">
+      {mine ? (
+        <Banner tone="good">Este dispositivo ya es un reloj de ponche. En la pantalla de inicio aparece la opción “Reloj de ponche”.</Banner>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold">Haz esto una sola vez, en la tableta que se queda en la tienda:</p>
+          <div className="flex flex-wrap gap-2">
+            <Input aria-label="Nombre de la tableta" value={name} onChange={(e) => setName(e.target.value)} className="min-w-0 flex-1" />
+            <Button busy={busy} onClick={authorize}>Usar este dispositivo como reloj</Button>
+          </div>
+        </div>
+      )}
+      {active.length > 0 && (
+        <ul className="rounded-xl bg-cal">
+          {active.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 border-b border-line/60 px-3 py-2.5 text-sm last:border-0">
+              <span className="min-w-0 flex-1"><b>{d.name}</b>{d.id === mine && ' (este dispositivo)'}<span className="block text-ink-2">{d.lastSeen ? `Activa ${fmtDateTime(d.lastSeen)}` : `Autorizada ${fmtDateTime(d.createdAt)}`}</span></span>
+              <Button size="sm" variant="ghost" onClick={() => revoke(d.id)}>Revocar</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function PunchSetup({ store, onClose }: { store: Store; onClose: () => void }) {
   const toast = useToast();
   const [qr, setQr] = useState('');
   const [writing, setWriting] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const live = useLiveQuery(() => db.stores.get(store.id), [store.id]) ?? store;
-  useEffect(() => { stickerPayload(live).then((p) => QRCode.toDataURL(p, { width: 480, margin: 1 })).then(setQr); }, [live]);
+  const secretRow = useLiveQuery(() => db.storeSecrets.get(store.id), [store.id]);
+  useEffect(() => { stickerPayload(live).then((p) => QRCode.toDataURL(p, { width: 480, margin: 1 })).then(setQr).catch(() => setQr('')); }, [live, secretRow]);
   useEffect(() => () => abort.current?.abort(), []);
 
   async function program() {
@@ -125,7 +182,8 @@ function PunchSetup({ store, onClose }: { store: Store; onClose: () => void }) {
   }
   async function rotate() {
     if (!confirm('Esto invalida TODOS los stickers y QR impresos de esta tienda. Tendrás que programarlos de nuevo. ¿Seguir?')) return;
-    await db.stores.update(store.id, { punchSecret: newTotpSecret() });
+    if (CLOUD) await db.storeSecrets.put({ id: store.id, punchSecret: newTotpSecret() });
+    else await db.stores.update(store.id, { punchSecret: newTotpSecret() });
     toast('Código renovado');
   }
   function print() {
@@ -147,7 +205,7 @@ function PunchSetup({ store, onClose }: { store: Store; onClose: () => void }) {
         <div className="rounded-2xl bg-white p-5 ring-1 ring-line">
           <p className="flex items-center gap-2 font-bold"><MonitorSmartphone className="size-5 text-facade-deep" />QR dinámico (recomendado para iPhone)</p>
           <p className="mt-1 text-sm text-ink-2">Pon una tablet en la entrada con el QR que cambia cada 30 segundos. Una foto del código no sirve para ponchar desde la casa.</p>
-          <Link to="/kiosko"><Button className="mt-4" variant="secondary">Abrir pantalla de QR</Button></Link>
+          {CLOUD ? <ClockDevices store={store} /> : <Link to="/kiosko"><Button className="mt-4" variant="secondary">Abrir pantalla de QR</Button></Link>}
         </div>
         <div className="rounded-2xl bg-white p-5 ring-1 ring-line md:col-span-2">
           <div className="flex flex-col gap-4 sm:flex-row">

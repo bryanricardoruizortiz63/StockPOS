@@ -1,8 +1,20 @@
-import { db, getSetting, setSetting } from './db';
+import { db, FROM_SERVER, getSetting, setSetting } from './db';
 import { canonical, sha256, signHash, verifyHash } from './crypto';
 import { currentTotp, verifyTotp } from './totp';
 import { uid } from './util';
-import type { Punch, PunchMethod, Store } from './types';
+import { CLOUD } from './config';
+import { callFn } from './cloud';
+import type { Punch, PunchMethod, PunchType, Store } from './types';
+
+/** Estado de trabajo según el último ponche. */
+export type WorkState = 'out' | 'in' | 'break';
+export function workStateOf(last?: Pick<Punch, 'type'> | null): WorkState {
+  if (!last) return 'out';
+  if (last.type === 'break-start') return 'break';
+  return last.type === 'in' || last.type === 'break-end' ? 'in' : 'out';
+}
+export const NEXT_ACTIONS: Record<WorkState, PunchType[]> = { out: ['in'], in: ['break-start', 'out'], break: ['break-end'] };
+export const PUNCH_LABEL: Record<PunchType, string> = { in: 'Entrada', out: 'Salida', 'break-start': 'Salida a break', 'break-end': 'Regreso de break' };
 
 /**
  * Ponches con evidencia:
@@ -15,14 +27,20 @@ import type { Punch, PunchMethod, Store } from './types';
 
 export const KIOSK_PERIOD = 30;
 
+/** Secreto de ponches de la tienda (en la nube solo lo tiene el administrador). */
+export async function punchSecretOf(store: Store): Promise<string> {
+  const s = CLOUD ? (await db.storeSecrets.get(store.id))?.punchSecret : store.punchSecret;
+  if (!s) throw new Error('Solo el administrador puede ver los códigos de ponche de la tienda.');
+  return s;
+}
 export async function stickerToken(store: Store) {
-  return (await sha256(store.punchSecret + ':sticker')).slice(0, 32);
+  return (await sha256((await punchSecretOf(store)) + ':sticker')).slice(0, 32);
 }
 export async function stickerPayload(store: Store) {
   return `stockpos:tag:${store.id}:${await stickerToken(store)}`;
 }
-export function kioskPayload(store: Store) {
-  return `stockpos:kiosk:${store.id}:${currentTotp(store.punchSecret, KIOSK_PERIOD)}`;
+export function kioskPayload(storeId: string, secret: string) {
+  return `stockpos:kiosk:${storeId}:${currentTotp(secret, KIOSK_PERIOD)}`;
 }
 
 export async function validatePresence(payload: string, store: Store): Promise<'nfc-tag' | 'kiosk'> {
@@ -34,7 +52,7 @@ export async function validatePresence(payload: string, store: Store): Promise<'
     return 'nfc-tag';
   }
   if (kind === 'kiosk') {
-    if (!verifyTotp(store.punchSecret, token, 1, KIOSK_PERIOD)) throw new Error('El código QR venció. Escanéalo de nuevo.');
+    if (!verifyTotp(await punchSecretOf(store), token, 1, KIOSK_PERIOD)) throw new Error('El código QR venció. Escanéalo de nuevo.');
     return 'kiosk';
   }
   throw new Error('Código desconocido.');
@@ -81,13 +99,24 @@ function punchBody(p: Omit<Punch, 'hash' | 'signature'>) {
 
 export async function recordPunch(input: {
   storeId: string; employeeId: string; method: PunchMethod;
-  location?: Punch['location']; distanceM?: number; note?: string; type?: 'in' | 'out'; at?: number;
+  location?: Punch['location']; distanceM?: number; note?: string; type?: PunchType; at?: number;
+  /** Nube: prueba de que se poncha en la tableta autorizada de la tienda. */
+  device?: { deviceId: string; ts: number; signature: string };
+  /** Nube: el código leído del sticker o del QR; el servidor lo valida. */
+  payload?: string;
 }): Promise<Punch> {
+  if (CLOUD) {
+    const { punch } = await callFn<{ punch: Punch }>('punch', input);
+    await db.punches.put({ ...punch, [FROM_SERVER]: true } as Punch);
+    return punch;
+  }
   // IndexedDB cierra la transacción si se espera a WebCrypto dentro de ella, así que
   // se calcula el hash afuera y se inserta con control optimista sobre la punta de la cadena.
   for (let attempt = 0; attempt < 5; attempt++) {
     const last = await lastPunch(input.employeeId);
-    const type = input.type ?? (last?.type === 'in' ? 'out' : 'in');
+    const state = workStateOf(last);
+    const type: PunchType = input.type ?? (state === 'break' ? 'break-end' : state === 'in' ? 'out' : 'in');
+    if (input.method !== 'manual' && !NEXT_ACTIONS[state].includes(type)) throw new Error(state === 'out' ? 'Primero poncha tu entrada.' : 'Ese ponche no corresponde ahora.');
     const tip = await db.punches.orderBy('seq').last();
     const draft = {
       id: uid(), seq: (tip?.seq ?? 0) + 1, storeId: input.storeId, employeeId: input.employeeId,

@@ -67,7 +67,7 @@ function RunPayroll() {
         <Button variant="ghost" onClick={() => setCfg(true)} icon={<Settings2 className="size-4" />}>Reglas</Button>
         <Button className="sm:ml-auto" busy={busy && !drafts} onClick={calc} disabled={!emps.length}>Calcular {emps.length} {emps.length === 1 ? 'empleado' : 'empleados'}</Button>
       </Panel>
-      <p className="mt-2 text-sm text-ink-2">Horas extra: más de {rules.dailyOvertimeAfter ?? '—'} h al día o {rules.weeklyOvertimeAfter} h a la semana, a {rules.overtimeMultiplier}× si el empleado no tiene tarifa propia.</p>
+      <p className="mt-2 text-sm text-ink-2">Horas extra: más de {rules.dailyOvertimeAfter ?? '—'} h al día o {rules.weeklyOvertimeAfter} h a la semana, a {rules.overtimeMultiplier}× si el empleado no tiene tarifa propia. Break de {rules.breakMinutes} min, {rules.breakPaid ? 'pagado' : 'no pagado'}.</p>
 
       {drafts && (
         <Panel className="mt-5">
@@ -114,6 +114,8 @@ function RulesSheet({ rules, onClose }: { rules: PayrollRules; onClose: (r?: Pay
         <Checkbox label="Pagar extra después de cierta cantidad de horas al día" checked={daily} onChange={setDaily} />
         {daily && <Field label="Horas diarias" htmlFor="do"><Input id="do" inputMode="numeric" className="num w-32" value={r.dailyOvertimeAfter ?? 8} onChange={(e) => setR({ ...r, dailyOvertimeAfter: Number(e.target.value) || 8 })} /></Field>}
         <Field label="Multiplicador de horas extra" htmlFor="mu" hint="Se usa cuando el empleado no tiene una paga de extra propia."><Input id="mu" inputMode="decimal" className="num w-32" value={r.overtimeMultiplier} onChange={(e) => setR({ ...r, overtimeMultiplier: Number(e.target.value) || 1.5 })} /></Field>
+        <Field label="Minutos de break" htmlFor="bm" hint="Los empleados ponchan la salida y el regreso. Si se pasan, se marca y te llega un aviso."><Input id="bm" inputMode="numeric" className="num w-32" value={r.breakMinutes} onChange={(e) => setR({ ...r, breakMinutes: Math.max(0, Number(e.target.value) || 0) })} /></Field>
+        <Checkbox label="El break se paga (cuenta como tiempo trabajado)" checked={r.breakPaid} onChange={(v) => setR({ ...r, breakPaid: v })} />
       </div>
     </Sheet>
   );

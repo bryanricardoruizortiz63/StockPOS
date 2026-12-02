@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -10,6 +10,10 @@ import { useActive } from '../lib/session';
 import { asset, clsx } from '../lib/util';
 import { Sheet } from './ui';
 import { ArchivePrompt } from './ArchivePrompt';
+import { SyncBadge } from './SyncBadge';
+import { PunchGate } from './PunchGate';
+import { thisKiosk } from '../lib/kioskDevice';
+import { CLOUD } from '../lib/config';
 
 interface NavItem { to: string; label: string; icon: ReactNode; admin?: boolean; employee?: boolean; mobile?: boolean }
 
@@ -61,6 +65,19 @@ function StoreSwitcher() {
   );
 }
 
+/** En la tableta autorizada: mostrar el QR de ponche sin cerrar la sesión de quien está trabajando. */
+function ClockButton() {
+  const nav = useNavigate();
+  const [is, setIs] = useState(false);
+  useEffect(() => { if (CLOUD) void thisKiosk().then((d) => setIs(!!d)); }, []);
+  if (!is) return null;
+  return (
+    <button onClick={() => nav('/reloj')} className="flex h-9 items-center gap-1.5 rounded-full bg-white/55 px-3 text-sm font-semibold hover:bg-white/70" aria-label="Mostrar el reloj de ponche">
+      <Clock className="size-4.5" /><span className="hidden sm:inline">Reloj</span>
+    </button>
+  );
+}
+
 function FacadeBand() {
   const { user, store, isAdmin } = useActive();
   const nav = useNavigate();
@@ -79,6 +96,8 @@ function FacadeBand() {
           <span className="sm:hidden">{shift ? 'Turno' : 'Sin turno'}</span>
           <span className="hidden sm:inline">{shift ? 'Turno abierto' : 'Sin turno'}</span>
         </button>
+        <ClockButton />
+        <SyncBadge />
         <button onClick={() => nav('/avisos')} className="relative grid size-10 place-items-center rounded-full hover:bg-white/40" aria-label={`Avisos${unread ? `, ${unread} sin leer` : ''}`}>
           <Bell className="size-5" />
           {unread > 0 && <span className="num absolute top-1 right-1 grid min-w-5 place-items-center rounded-full bg-bad px-1 text-[11px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
@@ -181,7 +200,7 @@ export function Shell() {
         <FacadeBand />
         {isAdmin && <ArchivePrompt />}
         <main className={clsx('flex-1 pb-24 lg:pb-8', fullBleed ? '' : 'mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8')}>
-          <Outlet />
+          <PunchGate><Outlet /></PunchGate>
         </main>
       </div>
       <BottomBar />

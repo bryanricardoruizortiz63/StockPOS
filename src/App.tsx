@@ -1,8 +1,15 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useSession } from './lib/session';
 import { isSetUp } from './lib/setup';
+import { CLOUD } from './lib/config';
+import { needsSetup } from './lib/cloudAuth';
+import { thisKiosk, type KioskDevice } from './lib/kioskDevice';
+import { ClockPage } from './pages/Clock';
+
+const CLOCK_KEY = 'stockpos.clockMode';
+const clockRemembered = () => { try { return localStorage.getItem(CLOCK_KEY) === '1'; } catch { return false; } };
 import { Shell } from './components/Shell';
 import { LoginPage } from './pages/Login';
 import { SetupPage } from './pages/Setup';
@@ -38,15 +45,33 @@ function AdminOnly({ children }: { children: ReactNode }) {
 }
 
 export function App() {
-  const { ready, user, store, mfaPending } = useSession();
+  const { ready, user, store, mfaPending, license, signOut } = useSession();
   const loc = useLocation();
+  const navigate = useNavigate();
   const [setUp, setSetUp] = useState<boolean | null>(null);
-  useEffect(() => { isSetUp().then(setSetUp); }, [user]);
+  const [kiosk, setKiosk] = useState<KioskDevice | null | undefined>(CLOUD ? undefined : null);
+  const [clock, setClock] = useState(clockRemembered);
+  useEffect(() => { if (CLOUD) void thisKiosk().then((d) => setKiosk(d ?? null)); }, [user]);
+  const openClock = (on: boolean) => {
+    try { if (on) localStorage.setItem(CLOCK_KEY, '1'); else localStorage.removeItem(CLOCK_KEY); } catch { /* */ }
+    setClock(on);
+  };
+  useEffect(() => {
+    if (!CLOUD) { void isSetUp().then(setSetUp); return; }
+    // Sin internet se asume que ya está configurado (la app funciona con lo guardado).
+    needsSetup().then((n) => setSetUp(!n)).catch(() => setSetUp(true));
+  }, [user]);
 
   if (loc.pathname === '/verificar' && !user) return <VerifyPage standalone />;
-  if (!ready || setUp === null) return <Spinner />;
+  // Tableta autorizada en modo reloj: no necesita sesión y vuelve sola al reloj si se reinicia.
+  if (kiosk && (clock || loc.pathname === '/reloj')) {
+    return <ClockPage device={kiosk} backLabel={user ? 'Volver' : 'Iniciar sesión'}
+      onExit={() => { openClock(false); if (loc.pathname === '/reloj') navigate('/', { replace: true }); }} />;
+  }
+  if (CLOUD && license && !license.ok) return <LicenseBlocked message={license.message} onSignOut={user ? signOut : undefined} />;
+  if (!ready || setUp === null || kiosk === undefined) return <Spinner />;
   if (!setUp) return <SetupPage onDone={() => setSetUp(true)} />;
-  if (!user) return <LoginPage />;
+  if (!user) return <LoginPage kiosk={kiosk ?? undefined} onClock={() => openClock(true)} />;
   if (mfaPending) return <MfaPage />;
   if (!store) return <div className="p-8 text-center text-ink-2">No tienes tiendas asignadas. Pide al administrador que te asigne una.</div>;
 
@@ -82,5 +107,17 @@ export function App() {
         </Route>
       </Routes>
     </Suspense>
+  );
+}
+
+function LicenseBlocked({ message, onSignOut }: { message: string | null; onSignOut?: () => Promise<void> }) {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-adoquin px-6 text-center text-on-adoquin">
+      <div className="max-w-md">
+        <p className="text-2xl font-bold">StockPOS no está disponible</p>
+        <p className="mt-3 text-on-adoquin-2">{message || 'El período de prueba terminó. Comunícate con tu proveedor para activar la licencia. Tus datos están guardados.'}</p>
+        {onSignOut && <button onClick={() => void onSignOut()} className="mt-8 rounded-xl bg-cal px-5 py-3 font-semibold text-ink">Cerrar sesión</button>}
+      </div>
+    </div>
   );
 }

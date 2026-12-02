@@ -99,3 +99,25 @@ supabase/         esquema SQL y Edge Functions para el backend
 
 - La nómina calcula horas, extra, Seguro Social (6.2 %), Medicare (1.45 %) y las deducciones que configures. **No calcula la retención de contribución sobre ingresos de Hacienda ni otros impuestos** de forma automática: añádelos como deducción o valida con tu contador.
 - Revisa las reglas de horas extra con la ley laboral que aplique a tu negocio.
+
+## Controlar la licencia del cliente (prueba, activa o bloqueada)
+
+La app consulta un interruptor que solo controla el desarrollador. Los usuarios de la app no lo pueden ver ni cambiar. Sin licencia válida, nadie puede leer ni escribir datos (los datos no se borran) y las funciones del servidor responden "El período de StockPOS terminó".
+
+En Supabase: **SQL Editor**, y ejecuta una de estas:
+
+```sql
+-- Prueba hasta una fecha (se bloquea sola al pasar la fecha)
+update private.license set status = 'trial', trial_ends_at = '2026-12-15 23:59-04', message = null;
+
+-- Bloquear ya, con un mensaje para el cliente
+update private.license set status = 'suspended', message = 'La prueba terminó. Comunícate con BS Security.';
+
+-- Cliente pagó: activar sin fecha de vencimiento
+update private.license set status = 'active', trial_ends_at = null, message = null;
+
+-- Ver el estado actual
+select * from private.license;
+```
+
+También puedes **pausar el proyecto** completo en Supabase (Project Settings › General › Pause project). Pausar apaga la base de datos y la app deja de conectarse hasta que la restaures; los datos se conservan.

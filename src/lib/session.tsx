@@ -2,7 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { needsDailyMfa } from './auth';
+import { CLOUD } from './config';
+import { setActor } from './actor';
 import type { Store, User } from './types';
+import { supabase, licenseStatus, type License } from './cloud';
+import { cloudSignOut, currentAal, loadProfile, mfaDoneToday } from './cloudAuth';
+import { startSync, syncNow } from './sync';
 
 interface SessionValue {
   ready: boolean;
@@ -11,9 +16,11 @@ interface SessionValue {
   stores: Store[];
   mfaPending: boolean;
   isAdmin: boolean;
+  license: License | null;
   signIn: (u: User) => void;
-  signOut: () => void;
+  signOut: () => Promise<void>;
   switchStore: (id: string) => void;
+  refreshMfa: () => Promise<void>;
 }
 
 const Ctx = createContext<SessionValue | null>(null);
@@ -28,9 +35,47 @@ function writeSession(v: { userId?: string; storeId?: string }) {
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [sess, setSess] = useState(readSession);
+  const [authReady, setAuthReady] = useState(!CLOUD);
+  const [aal, setAal] = useState<'aal1' | 'aal2' | null>(null);
+  const [license, setLicense] = useState<License | null>(null);
+  const [mfaTick, setMfaTick] = useState(0);
+
+  // Nube: la sesión la decide Supabase.
+  useEffect(() => {
+    if (!CLOUD) return;
+    let alive = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      const uid = data.session?.user.id;
+      if (uid) {
+        if (!(await db.users.get(uid))) await loadProfile(uid).catch(() => undefined);
+        setAal(await currentAal());
+      }
+      if (!alive) return;
+      setSess((s) => (uid ? { ...s, userId: uid } : {}));
+      setAuthReady(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') { setSess({}); writeSession({}); }
+      if (session) void currentAal().then(setAal);
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, []);
+
+  // Licencia del proveedor: se revisa al abrir y cada minuto.
+  useEffect(() => {
+    if (!CLOUD) return;
+    const check = () => { void licenseStatus().then((l) => { if (l) setLicense(l); }); };
+    check();
+    const t = setInterval(check, 60_000);
+    return () => clearInterval(t);
+  }, []);
+
   const user = useLiveQuery(() => (sess.userId ? db.users.get(sess.userId) : undefined), [sess.userId]);
-  const allStores = useLiveQuery(() => db.stores.orderBy('name').toArray(), [], undefined);
-  const ready = allStores !== undefined && (!sess.userId || user !== undefined);
+  const allStores = useLiveQuery(() => db.stores.orderBy('name').toArray(), [sess.userId], undefined);
+  const ready = authReady && allStores !== undefined && (!sess.userId || user !== undefined);
+
+  useEffect(() => { setActor(user?.id); }, [user?.id]);
+  useEffect(() => { if (CLOUD && user) startSync(); }, [user]);
 
   const stores = useMemo(() => {
     if (!user || !allStores) return [];
@@ -43,30 +88,34 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (store) document.documentElement.dataset.facade = store.color;
   }, [store]);
 
+  const signOut = useCallback(async () => {
+    if (CLOUD) await cloudSignOut();
+    setSess({});
+    writeSession({});
+  }, []);
+
   useEffect(() => {
-    if (user && !user.active) { setSess({}); writeSession({}); }
-  }, [user]);
+    if (user && user.active === false) void signOut();
+  }, [user, signOut]);
 
   const signIn = useCallback((u: User) => {
     const v = { userId: u.id, storeId: u.storeIds[0] };
     setSess(v);
     writeSession(v);
+    if (CLOUD) { void currentAal().then(setAal); void syncNow(); }
   }, []);
-  const signOut = useCallback(() => { setSess({}); writeSession({}); }, []);
   const switchStore = useCallback((id: string) => {
     setSess((s) => { const v = { ...s, storeId: id }; writeSession(v); return v; });
   }, []);
+  const refreshMfa = useCallback(async () => { setAal(await currentAal()); setMfaTick((n) => n + 1); }, []);
+
+  const mfaPending = !!user && user.role === 'admin' && (CLOUD
+    ? aal !== 'aal2' || !mfaDoneToday(user.id) || mfaTick < 0
+    : needsDailyMfa(user));
 
   const value: SessionValue = {
-    ready,
-    user: user ?? undefined,
-    store,
-    stores,
-    mfaPending: !!user && needsDailyMfa(user),
-    isAdmin: user?.role === 'admin',
-    signIn,
-    signOut,
-    switchStore,
+    ready, user: user ?? undefined, store, stores, mfaPending, isAdmin: user?.role === 'admin', license,
+    signIn, signOut, switchStore, refreshMfa,
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,8 +1,61 @@
-import Dexie, { type Table } from 'dexie';
+import Dexie, { type DBCore, type DBCoreMutateRequest, type Table } from 'dexie';
 import type {
   Store, User, Product, Sale, PaymentAttempt, Shift, Punch, Schedule, DeductionType,
-  Bonus, PayStub, CertRequest, SignedDoc, OutboxMail, Notice, Setting,
+  Bonus, PayStub, CertRequest, SignedDoc, OutboxMail, Notice, Setting, StockMove, StoreSecret, KioskDeviceRow,
 } from './types';
+import { CLOUD, PROJECT_REF } from './config';
+
+/** Tablas que se sincronizan con Supabase (ver sync.ts). */
+export const SYNCED = new Set([
+  'stores', 'storeSecrets', 'users', 'products', 'stockMoves', 'sales', 'payments', 'shifts', 'punches',
+  'schedules', 'deductions', 'bonuses', 'payStubs', 'certRequests', 'docs', 'outbox', 'notices', 'settings', 'kioskDevices',
+]);
+
+/** Marca en un objeto que viene del servidor: se guarda limpio y no se vuelve a subir. */
+export const FROM_SERVER = '__fromServer';
+
+type WriteListener = (table: string, deletedKeys?: unknown[]) => void;
+let onWrite: WriteListener = () => {};
+export function setWriteListener(fn: WriteListener) { onWrite = fn; }
+
+let serverDeletes = 0;
+/** Borra filas por orden del servidor sin registrarlas como borrado local. */
+export async function deleteFromServer(table: Table, keys: unknown[]) {
+  serverDeletes++;
+  try { await table.bulkDelete(keys as never[]); } finally { serverDeletes--; }
+}
+
+function syncMiddleware(down: DBCore): DBCore {
+  return {
+    ...down,
+    table(name) {
+      const t = down.table(name);
+      if (!SYNCED.has(name)) return t;
+      return {
+        ...t,
+        async mutate(req: DBCoreMutateRequest) {
+          let fromServer = false;
+          if (req.type === 'add' || req.type === 'put') {
+            const values = req.values.map((v) => {
+              if (v && typeof v === 'object' && (v as Record<string, unknown>)[FROM_SERVER]) {
+                fromServer = true;
+                const { [FROM_SERVER]: _m, ...rest } = v as Record<string, unknown>;
+                void _m;
+                return { ...rest, _dirty: 0 };
+              }
+              return { ...(v as object), _dirty: 1, _ts: Date.now() + Math.random() };
+            });
+            req = { ...req, values } as DBCoreMutateRequest;
+          }
+          const res = await t.mutate(req);
+          if (req.type === 'delete' && !serverDeletes) onWrite(name, req.keys as unknown[]);
+          else if (!fromServer && req.type !== 'delete') onWrite(name);
+          return res;
+        },
+      };
+    },
+  };
+}
 
 export class StockDB extends Dexie {
   stores!: Table<Store, string>;
@@ -21,6 +74,9 @@ export class StockDB extends Dexie {
   outbox!: Table<OutboxMail, string>;
   notices!: Table<Notice, string>;
   settings!: Table<Setting, string>;
+  stockMoves!: Table<StockMove, string>;
+  storeSecrets!: Table<StoreSecret, string>;
+  kioskDevices!: Table<KioskDeviceRow, string>;
 
   constructor(name = 'stockpos') {
     super(name);
@@ -42,10 +98,42 @@ export class StockDB extends Dexie {
       notices: 'id, forRole, userId, read, createdAt',
       settings: 'key',
     });
+    // v2: sincronización con Supabase. `_dirty` marca lo que falta subir.
+    this.version(2).stores({
+      stores: 'id, name, _dirty',
+      users: 'id, &email, role, *storeIds, _dirty',
+      products: 'id, storeId, [storeId+barcode], description, category, _dirty',
+      sales: 'id, storeId, shiftId, employeeId, day, createdAt, [storeId+day], paymentRef, _dirty',
+      payments: 'idempotencyKey, status, _dirty',
+      shifts: 'id, storeId, employeeId, openedAt, closedAt, [employeeId+closedAt], _dirty',
+      punches: 'id, &seq, storeId, employeeId, at, [employeeId+at], _dirty',
+      schedules: 'id, employeeId, storeId, _dirty',
+      deductions: 'id, _dirty',
+      bonuses: 'id, employeeId, date, payStubId, _dirty',
+      payStubs: 'id, employeeId, periodEnd, _dirty',
+      certRequests: 'id, employeeId, status, storeId, _dirty',
+      docs: 'id, kind, employeeId, storeId, createdAt, _dirty',
+      outbox: 'id, status, createdAt, _dirty',
+      notices: 'id, forRole, userId, read, createdAt, _dirty',
+      settings: 'key, _dirty',
+      stockMoves: 'id, storeId, productId, at, _dirty',
+      storeSecrets: 'id, _dirty',
+    });
+    this.version(3).stores({ kioskDevices: 'id, storeId, _dirty' });
+    this.use({ stack: 'dbcore', name: 'sync', create: syncMiddleware });
   }
 }
 
-export let db = new StockDB();
+export const DB_NAME = CLOUD ? `stockpos-${PROJECT_REF}` : 'stockpos';
+export let db = new StockDB(DB_NAME);
+
+/** Borra los datos locales (al cerrar sesión en modo nube, para que el siguiente usuario no vea lo del anterior). */
+export async function resetLocalDb() {
+  db.close();
+  await db.delete();
+  db = new StockDB(DB_NAME);
+  return db;
+}
 
 /** Solo para pruebas: usa una base de datos aislada. */
 export function useTestDb(name: string) {

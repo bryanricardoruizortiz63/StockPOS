@@ -7,6 +7,8 @@ import { validatePassword } from '../lib/auth';
 import { useSession } from '../lib/session';
 import type { FacadeColor } from '../lib/types';
 import { AuthLayout } from './AuthLayout';
+import { CLOUD } from '../lib/config';
+import { cloudSetup } from '../lib/cloudAuth';
 
 export function SetupPage({ onDone }: { onDone: () => void }) {
   const { signIn } = useSession();
@@ -25,7 +27,8 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
     if (!Number.isFinite(ivu) || ivu < 0 || ivu > 30) return setError('El IVU debe ser un porcentaje entre 0 y 30.');
     setBusy(true);
     try {
-      const { admin } = await initialSetup({ adminName: f.adminName, email: f.email, password: f.password, storeName: f.storeName, ivuRate: ivu / 100, color });
+      const input = { adminName: f.adminName, email: f.email, password: f.password, storeName: f.storeName, ivuRate: ivu / 100, color };
+      const admin = CLOUD ? await cloudSetup(input) : (await initialSetup(input)).admin;
       signIn(admin);
       onDone();
     } catch (err) { setError(errMsg(err)); } finally { setBusy(false); }

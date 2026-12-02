@@ -2,6 +2,8 @@ import { db } from './db';
 import { createUser } from './auth';
 import { ensureBuiltinDeductions } from './payroll';
 import { newTotpSecret } from './totp';
+import { CLOUD } from './config';
+import { recordMove } from './inventory';
 import { uid } from './util';
 import type { FacadeColor, Store } from './types';
 
@@ -13,9 +15,18 @@ export async function createStore(input: { name: string; color: FacadeColor; ivu
   const s: Store = {
     id: uid(), name: input.name.trim(), color: input.color, address: input.address?.trim() || undefined,
     ivuRate: input.ivuRate, defaultAlertThreshold: input.defaultAlertThreshold ?? 5,
-    categoryThresholds: {}, punchSecret: newTotpSecret(), createdAt: Date.now(),
+    categoryThresholds: {}, createdAt: Date.now(),
   };
-  await db.stores.add(s);
+  const secret = newTotpSecret();
+  if (CLOUD) {
+    await db.transaction('rw', db.stores, db.storeSecrets, async () => {
+      await db.stores.add(s);
+      await db.storeSecrets.add({ id: s.id, punchSecret: secret });
+    });
+  } else {
+    s.punchSecret = secret;
+    await db.stores.add(s);
+  }
   return s;
 }
 
@@ -42,7 +53,11 @@ export async function loadDemoData(storeId: string) {
     ['0011110838285', 'Leche Suiza 1/2 galón', 'Lácteos', 459, 6],
   ];
   const now = Date.now();
-  await db.products.bulkAdd(items.map(([barcode, description, category, salePrice, quantity, marketPrice]) => ({
+  const products = items.map(([barcode, description, category, salePrice, quantity, marketPrice]) => ({
     id: uid(), storeId, barcode, description: `${description}`, category, salePrice, quantity, marketPrice, createdAt: now, updatedAt: now,
-  })));
+  }));
+  await db.transaction('rw', db.products, db.stockMoves, async () => {
+    await db.products.bulkAdd(products);
+    for (const p of products) await recordMove(storeId, p.id, p.quantity, 'initial');
+  });
 }

@@ -14,7 +14,8 @@ export interface Store {
   /** Reglas de alerta por categoría: categoría → umbral */
   categoryThresholds: Record<string, number>;
   /** Secreto base32 para stickers NFC y QR dinámico de ponches */
-  punchSecret: string;
+  /** Solo en modo local; en la nube vive en storeSecrets (solo admin). */
+  punchSecret?: string;
   geofence?: { lat: number; lng: number; radiusM: number };
   createdAt: number;
 }
@@ -127,13 +128,15 @@ export interface Shift {
   reviewedByAdmin?: boolean;
 }
 
-export type PunchMethod = 'nfc' | 'qr' | 'kiosk' | 'manual';
+/** Entrada, salida, salida a break y regreso de break. */
+export type PunchType = 'in' | 'out' | 'break-start' | 'break-end';
+export type PunchMethod = 'nfc' | 'qr' | 'kiosk' | 'tablet' | 'manual';
 export interface Punch {
   id: string;
   seq: number;
   storeId: string;
   employeeId: string;
-  type: 'in' | 'out';
+  type: PunchType;
   at: number;
   method: PunchMethod;
   location?: { lat: number; lng: number; accuracy: number };
@@ -252,3 +255,19 @@ export interface Notice {
 }
 
 export interface Setting { key: string; value: unknown }
+
+/** Movimiento de inventario: entrada, ajuste, transferencia o anulación. Queda quién lo hizo. */
+export interface StockMove {
+  id: string;
+  storeId: string;
+  productId: string;
+  delta: number;
+  reason: 'initial' | 'restock' | 'adjust' | 'transfer-in' | 'transfer-out' | 'void';
+  userId: string;
+  at: number;
+}
+
+export interface StoreSecret { id: string; punchSecret: string }
+
+/** Tableta autorizada como reloj de ponche (registro en el servidor; solo admin). */
+export interface KioskDeviceRow { id: string; storeId: string; name: string; createdAt: number; createdBy: string; revoked: boolean; lastSeen?: number }

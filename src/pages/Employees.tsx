@@ -4,6 +4,12 @@ import { Pencil, UserPlus, Users } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { createUser, setPassword, setPin, validatePassword } from '../lib/auth';
+import { CLOUD } from '../lib/config';
+import { cloudCreateUser, cloudSetActive, cloudSetPassword } from '../lib/cloudAuth';
+
+/** En la nube el PIN es la contraseña de Supabase: mínimo 6 dígitos. */
+const PIN_RE = CLOUD ? /^\d{6,8}$/ : /^\d{4,8}$/;
+const PIN_HINT = CLOUD ? '6 a 8 dígitos.' : '4 a 8 dígitos.';
 import { money } from '../lib/money';
 import type { Role, User } from '../lib/types';
 import { Badge, Button, Checkbox, Empty, Field, Input, MoneyInput, PageHeader, Panel, Select, Sheet } from '../components/ui';
@@ -85,8 +91,9 @@ function AddEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
       if (!storeIds.length) throw new Error('Asigna al menos una tienda.');
       if (role === 'admin' || f.password) { const e = validatePassword(f.password); if (e) throw new Error(e); }
       if (role === 'employee' && !f.pin && !f.password) throw new Error('Dale un PIN o una contraseña para entrar.');
-      if (f.pin && !/^\d{4,8}$/.test(f.pin)) throw new Error('El PIN debe tener de 4 a 8 dígitos.');
-      await createUser({ name: f.name, email: f.email, role, storeIds, position: f.position || undefined, hireDate: f.hireDate || undefined, pin: f.pin || undefined, password: f.password || undefined, hourlyRate: rate ?? 0, weeklyHours: Number(f.weeklyHours) || 40 });
+      if (f.pin && !PIN_RE.test(f.pin)) throw new Error(`El PIN debe tener ${PIN_HINT.replace('.', '')}`);
+      if (CLOUD) await cloudCreateUser({ name: f.name, email: f.email, role, storeIds, position: f.position || undefined, hireDate: f.hireDate || undefined, password: f.password || f.pin, hourlyRate: rate ?? 0, weeklyHours: Number(f.weeklyHours) || 40 });
+      else await createUser({ name: f.name, email: f.email, role, storeIds, position: f.position || undefined, hireDate: f.hireDate || undefined, pin: f.pin || undefined, password: f.password || undefined, hourlyRate: rate ?? 0, weeklyHours: Number(f.weeklyHours) || 40 });
       toast(`${f.name} añadido`);
       setF({ name: '', email: '', position: '', hireDate: '', pin: '', password: '', weeklyHours: '40' }); setRate(undefined);
       onClose();
@@ -101,7 +108,7 @@ function AddEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Field label="Puesto" htmlFor="ap" optional><Input id="ap" value={f.position} onChange={set('position')} placeholder="Cajero" /></Field>
         <Field label="Fecha de empleo" htmlFor="ah" optional><Input id="ah" type="date" value={f.hireDate} onChange={set('hireDate')} /></Field>
         <Field label="Rol" htmlFor="ar"><Select id="ar" value={role} onChange={(e) => setRole(e.target.value as Role)}><option value="employee">Empleado</option><option value="admin">Administrador</option></Select></Field>
-        {role === 'employee' && <Field label="PIN para entrar" htmlFor="api" hint="4 a 8 dígitos."><Input id="api" inputMode="numeric" value={f.pin} onChange={set('pin')} className="num" /></Field>}
+        {role === 'employee' && <Field label="PIN para entrar" htmlFor="api" hint={PIN_HINT}><Input id="api" inputMode="numeric" value={f.pin} onChange={set('pin')} className="num" /></Field>}
         <Field label="Contraseña" htmlFor="apw" optional={role === 'employee'} hint="Mínimo 10 caracteres con letras y números."><Input id="apw" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
         {role === 'employee' && <>
           <Field label="Paga por hora" htmlFor="ara"><MoneyInput id="ara" value={rate} onChange={setRate} /></Field>
@@ -125,16 +132,20 @@ function EditEmployee({ user, onClose }: { user: User; onClose: () => void }) {
   const [pw, setPw] = useState('');
   async function save() {
     try {
-      if (pin && !/^\d{4,8}$/.test(pin)) throw new Error('El PIN debe tener de 4 a 8 dígitos.');
-      if (pw) { const e = validatePassword(pw); if (e) throw new Error(e); await setPassword(user.id, pw); }
-      if (pin) await setPin(user.id, pin);
+      if (pin && !PIN_RE.test(pin)) throw new Error(`El PIN debe tener ${PIN_HINT.replace('.', '')}`);
+      if (pw) { const e = validatePassword(pw); if (e) throw new Error(e); }
+      if (CLOUD) { if (pw || pin) await cloudSetPassword(user.id, pw || pin); }
+      else { if (pw) await setPassword(user.id, pw); if (pin) await setPin(user.id, pin); }
       await db.users.update(user.id, { name: name.trim(), position: position || undefined, hireDate: hireDate || undefined, storeIds });
       toast('Cambios guardados'); onClose();
     } catch (e) { toast(errMsg(e), 'bad'); }
   }
   async function toggleActive() {
     if (user.id === me.id) return toast('No puedes desactivar tu propia cuenta.', 'bad');
-    await db.users.update(user.id, { active: !user.active });
+    try {
+      if (CLOUD) await cloudSetActive(user.id, !user.active);
+      else await db.users.update(user.id, { active: !user.active });
+    } catch (e) { toast(errMsg(e), 'bad'); return; }
     toast(user.active ? `${user.name} ya no puede entrar` : `${user.name} reactivado`); onClose();
   }
   return (

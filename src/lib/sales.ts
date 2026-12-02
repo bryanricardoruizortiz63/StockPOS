@@ -1,6 +1,6 @@
 import { db } from './db';
 import { computeTotals } from './money';
-import { isLow } from './inventory';
+import { isLow, recordMove } from './inventory';
 import { notify } from './notify';
 import { dayKey } from './util';
 import type { PayMethod, PaymentAttempt, Sale, SaleItem, Store } from './types';
@@ -118,12 +118,15 @@ export async function commitSale(input: CommitInput): Promise<{ sale: Sale; dupl
 }
 
 export async function voidSale(saleId: string) {
-  await db.transaction('rw', db.sales, db.products, async () => {
+  await db.transaction('rw', db.sales, db.products, db.stockMoves, async () => {
     const s = await db.sales.get(saleId);
     if (!s || s.status === 'voided') return;
     for (const it of s.items) {
       const p = await db.products.get(it.productId);
-      if (p) await db.products.update(p.id, { quantity: p.quantity + it.qty, updatedAt: Date.now() });
+      if (p) {
+        await db.products.update(p.id, { quantity: p.quantity + it.qty, updatedAt: Date.now() });
+        await recordMove(s.storeId, p.id, it.qty, 'void');
+      }
     }
     await db.sales.update(saleId, { status: 'voided' });
   });
