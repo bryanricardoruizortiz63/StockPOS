@@ -271,3 +271,20 @@ export interface StoreSecret { id: string; punchSecret: string }
 
 /** Tableta autorizada como reloj de ponche (registro en el servidor; solo admin). */
 export interface KioskDeviceRow { id: string; storeId: string; name: string; createdAt: number; createdBy: string; revoked: boolean; lastSeen?: number }
+
+/** Solicitud del empleado para corregir la hora de un ponche (la decide el admin). */
+export interface PunchCorrection {
+  id: string;
+  punchId: string;
+  employeeId: string;
+  storeId: string;
+  originalAt: number;
+  originalType: PunchType;
+  requestedAt: number;
+  reason?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: number;
+  decidedAt?: number;
+  decidedBy?: string;
+  decisionNote?: string;
+}

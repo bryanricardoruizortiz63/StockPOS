@@ -1,5 +1,6 @@
 import { db, getSetting, setSetting } from './db';
 import { dayKey, startOfWeek, uid } from './util';
+import { applyCorrections } from './corrections';
 import type { Bonus, DeductionType, PayStub, PayStubLine, Punch, User } from './types';
 
 export interface PayrollRules {
@@ -101,7 +102,10 @@ export async function draftPayStub(user: User, storeId: string, periodStart: str
   const rules = await getRules();
   const from = new Date(periodStart + 'T00:00:00-04:00').getTime();
   const to = new Date(periodEnd + 'T23:59:59.999-04:00').getTime();
-  const punches = (await db.punches.where('[employeeId+at]').between([user.id, from], [user.id, to], true, true).toArray());
+  // Se buscan ponches con margen de 2 días porque una corrección aprobada puede moverlos de periodo.
+  const raw = await db.punches.where('[employeeId+at]').between([user.id, from - 2 * 864e5], [user.id, to + 2 * 864e5], true, true).toArray();
+  const corrections = await db.punchCorrections.where('employeeId').equals(user.id).toArray();
+  const punches = applyCorrections(raw, corrections).filter((p) => p.at >= from && p.at <= to);
   const { intervals, open } = pairPunches(punches, rules.breakPaid);
   const { regularHours, overtimeHours } = computeHours(intervals, rules);
   const otRate = user.overtimeRate ?? Math.round(user.hourlyRate * rules.overtimeMultiplier);
