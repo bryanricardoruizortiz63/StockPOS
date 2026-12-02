@@ -27,6 +27,7 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - **Zona horaria**: la fija el **administrador por tienda** (en Tiendas). Los empleados de esa tienda y la tableta de esa tienda usan esa zona automáticamente; el empleado no la cambia.
    - Hoy la zona está fija en Puerto Rico (America/Puerto_Rico, UTC−4) en el código: fechas, ponches, horarios, nómina, reportes y PDF. Hay que cambiar esos lugares (unos 15) para que usen la zona de la tienda.
    - La zona queda guardada en la tienda en la base de datos, así que se sincroniza a todos los dispositivos.
+   - **Confirmado:** zona **por tienda**. Por defecto **Puerto Rico** (tiendas nuevas y las que ya existen), pero debe poder elegirse otra zona por si el negocio se extiende a otros lugares.
 
 ## Hecho, falta publicar
 
