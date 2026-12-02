@@ -56,6 +56,14 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - Para que "horario listo" tenga sentido, el horario se guarda primero como **borrador** y el admin lo **publica**; los empleados no lo ven ni reciben aviso hasta publicarlo. Los cambios después de publicado avisan solos.
    - Más adelante: notificaciones push en el teléfono (requiere la app instalada y permiso del usuario).
 
+13. **Sincronización instantánea y quitar el botón "Al día"** (necesita una migración en Supabase).
+   - Hoy: lo que haces en un dispositivo **sube en menos de 1 segundo**, pero los otros dispositivos lo **bajan cada 20 segundos** (o al volver a la app o recuperar internet).
+   - Cambio: usar **Supabase Realtime**. El servidor avisa a los demás dispositivos en cuanto hay un cambio y estos lo bajan al momento (1–2 segundos). Se mantiene una revisión de respaldo cada pocos minutos por si se perdió un aviso.
+   - Realtime respeta la seguridad por fila: cada dispositivo solo recibe avisos de lo que ya puede ver (el empleado no recibe ventas de otros).
+   - Migración: añadir las tablas a la publicación `supabase_realtime`.
+   - **Quitar el botón "Al día"** de la barra de arriba. Solo aparece un aviso cuando hay un problema: **"Sin internet · 3 por subir"** o **"Error al sincronizar"**, para que el cajero sepa que hay ventas sin subir.
+   - Costo: el plan gratis de Supabase incluye 200 conexiones simultáneas y 2 millones de mensajes al mes; una o varias tiendas pequeñas quedan muy por debajo. Gasta un poco más de batería en teléfonos que dejen la app abierta todo el día.
+
 ## Hecho, falta publicar
 
 9. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
