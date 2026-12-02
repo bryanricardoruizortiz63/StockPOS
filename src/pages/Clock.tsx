@@ -9,7 +9,7 @@ import { fmtDate, fmtTime } from '../lib/util';
  * Reloj de ponche en la tableta autorizada. No necesita sesión: la tableta firma cada pedido
  * con su propia llave y el servidor le da el QR vigente (cambia cada 30 s).
  */
-export function ClockPage({ device, onExit }: { device: KioskDevice; onExit: () => void }) {
+export function ClockPage({ device, onExit, backLabel = 'Iniciar sesión' }: { device: KioskDevice; onExit: () => void; backLabel?: string }) {
   const [img, setImg] = useState('');
   const [store, setStore] = useState({ name: device.storeName, color: device.color });
   const [now, setNow] = useState(Date.now());
@@ -53,7 +53,7 @@ export function ClockPage({ device, onExit }: { device: KioskDevice; onExit: () 
     <div className="flex min-h-dvh flex-col bg-adoquin text-on-adoquin">
       <div className="facade-band h-3" />
       <div className="flex items-center justify-between px-6 py-4">
-        <button onClick={onExit} className="inline-flex items-center gap-2 text-on-adoquin-2 hover:text-on-adoquin"><ArrowLeft className="size-4" />Iniciar sesión</button>
+        <button onClick={onExit} className="inline-flex items-center gap-2 text-on-adoquin-2 hover:text-on-adoquin"><ArrowLeft className="size-4" />{backLabel}</button>
         <p className="num text-on-adoquin-2">{fmtDate(now, { dateStyle: 'full' })}</p>
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 pb-10 text-center">

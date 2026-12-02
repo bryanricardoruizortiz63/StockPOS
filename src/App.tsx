@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useSession } from './lib/session';
 import { isSetUp } from './lib/setup';
@@ -47,6 +47,7 @@ function AdminOnly({ children }: { children: ReactNode }) {
 export function App() {
   const { ready, user, store, mfaPending, license, signOut } = useSession();
   const loc = useLocation();
+  const navigate = useNavigate();
   const [setUp, setSetUp] = useState<boolean | null>(null);
   const [kiosk, setKiosk] = useState<KioskDevice | null | undefined>(CLOUD ? undefined : null);
   const [clock, setClock] = useState(clockRemembered);
@@ -63,7 +64,10 @@ export function App() {
 
   if (loc.pathname === '/verificar' && !user) return <VerifyPage standalone />;
   // Tableta autorizada en modo reloj: no necesita sesión y vuelve sola al reloj si se reinicia.
-  if (kiosk && (clock || loc.pathname === '/reloj')) return <ClockPage device={kiosk} onExit={() => openClock(false)} />;
+  if (kiosk && (clock || loc.pathname === '/reloj')) {
+    return <ClockPage device={kiosk} backLabel={user ? 'Volver' : 'Iniciar sesión'}
+      onExit={() => { openClock(false); if (loc.pathname === '/reloj') navigate('/', { replace: true }); }} />;
+  }
   if (CLOUD && license && !license.ok) return <LicenseBlocked message={license.message} onSignOut={user ? signOut : undefined} />;
   if (!ready || setUp === null || kiosk === undefined) return <Spinner />;
   if (!setUp) return <SetupPage onDone={() => setSetUp(true)} />;
