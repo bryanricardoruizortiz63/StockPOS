@@ -29,6 +29,16 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - La zona queda guardada en la tienda en la base de datos, así que se sincroniza a todos los dispositivos.
    - **Confirmado:** zona **por tienda**. Por defecto **Puerto Rico** (tiendas nuevas y las que ya existen), pero debe poder elegirse otra zona por si el negocio se extiende a otros lugares.
 
+10. **Solicitudes de tiempo libre en Horarios** (nuevo; necesita una migración en Supabase).
+   - El empleado, desde **Horarios / Mi horario**, pide un **día completo** o **unas horas** (desde–hasta), un día o varios.
+   - Motivo a elegir: **Cita**, **Día libre / personal**, **Enfermedad**, u **Otro**.
+   - **Explicación breve opcional** en todos los casos.
+   - Si es **Enfermedad**: opción de **adjuntar una foto de la excusa** (opcional), tomada con la cámara o elegida de la galería.
+   - El **administrador** ve las solicitudes pendientes, las aprueba o rechaza con una nota, y el empleado recibe un aviso.
+   - Lo aprobado aparece en el horario de ese día ("Libre", "Cita 2:00–4:00 pm", "Enfermo") y en el calendario del admin, para que se vea quién falta.
+   - Las fotos se guardan en almacenamiento privado de Supabase: solo las ven el empleado que la subió y el administrador.
+   - Por decidir al hacerlo: si los días de enfermedad aprobados se pagan en la nómina (licencia por enfermedad) o solo quedan registrados.
+
 ## Hecho, falta publicar
 
 9. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
