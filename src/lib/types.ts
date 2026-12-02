@@ -128,13 +128,15 @@ export interface Shift {
   reviewedByAdmin?: boolean;
 }
 
-export type PunchMethod = 'nfc' | 'qr' | 'kiosk' | 'manual';
+/** Entrada, salida, salida a break y regreso de break. */
+export type PunchType = 'in' | 'out' | 'break-start' | 'break-end';
+export type PunchMethod = 'nfc' | 'qr' | 'kiosk' | 'tablet' | 'manual';
 export interface Punch {
   id: string;
   seq: number;
   storeId: string;
   employeeId: string;
-  type: 'in' | 'out';
+  type: PunchType;
   at: number;
   method: PunchMethod;
   location?: { lat: number; lng: number; accuracy: number };

@@ -5,7 +5,8 @@ import { Download, FileSpreadsheet, MonitorSmartphone, Plus, ShieldAlert, Shield
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { exportPunches, punchMethodLabel } from '../lib/flows';
-import { recordPunch, verifyChain } from '../lib/timeclock';
+import { PUNCH_LABEL, recordPunch, verifyChain } from '../lib/timeclock';
+import type { PunchType } from '../lib/types';
 import { pairPunches } from '../lib/payroll';
 import { addDays, dayKey, downloadBlob, fmtDateTime } from '../lib/util';
 import { Badge, Banner, Button, Field, Input, PageHeader, Panel, Select, Sheet } from '../components/ui';
@@ -84,7 +85,7 @@ export default function PunchesPage() {
               <tbody>{punches.map((p) => (
                 <tr key={p.id} className="border-b border-line/60 last:border-0">
                   <td className="px-5 py-2.5 font-semibold">{names.get(p.employeeId) ?? '—'}</td>
-                  <td className="px-3 py-2.5"><Badge tone={p.type === 'in' ? 'good' : 'neutral'}>{p.type === 'in' ? 'Entrada' : 'Salida'}</Badge></td>
+                  <td className="px-3 py-2.5"><Badge tone={p.type === 'in' ? 'good' : p.type.startsWith('break') ? 'warn' : 'neutral'}>{PUNCH_LABEL[p.type]}</Badge></td>
                   <td className="num px-3 py-2.5">{fmtDateTime(p.at)}</td>
                   <td className="px-3 py-2.5 text-sm text-ink-2">{punchMethodLabel(p.method)}{p.distanceM != null ? ` · ${p.distanceM} m` : ''}{p.note ? ` · ${p.note}` : ''}</td>
                   <td className="num px-5 py-2.5 text-sm text-ink-3">{p.hash.slice(0, 12)}</td>
@@ -103,7 +104,7 @@ function ManualPunch({ open, onClose, employees }: { open: boolean; onClose: () 
   const { store, user } = useActive();
   const toast = useToast();
   const [emp, setEmp] = useState('');
-  const [type, setType] = useState<'in' | 'out'>('in');
+  const [type, setType] = useState<PunchType>('in');
   const [when, setWhen] = useState(() => new Date(Date.now() - 4 * 36e5).toISOString().slice(0, 16));
   const [note, setNote] = useState('');
   async function save() {
@@ -119,7 +120,7 @@ function ManualPunch({ open, onClose, employees }: { open: boolean; onClose: () 
       <div className="flex flex-col gap-4">
         <Field label="Empleado" htmlFor="me"><Select id="me" value={emp} onChange={(e) => setEmp(e.target.value)}><option value="">Elegir…</option>{employees.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Tipo" htmlFor="mt"><Select id="mt" value={type} onChange={(e) => setType(e.target.value as 'in' | 'out')}><option value="in">Entrada</option><option value="out">Salida</option></Select></Field>
+          <Field label="Tipo" htmlFor="mt"><Select id="mt" value={type} onChange={(e) => setType(e.target.value as PunchType)}>{(Object.keys(PUNCH_LABEL) as PunchType[]).map((t) => <option key={t} value={t}>{PUNCH_LABEL[t]}</option>)}</Select></Field>
           <Field label="Fecha y hora (PR)" htmlFor="mw"><Input id="mw" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
         </div>
         <Field label="Razón" htmlFor="mn"><Input id="mn" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Olvidó ponchar la salida" /></Field>

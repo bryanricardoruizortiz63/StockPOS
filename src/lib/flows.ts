@@ -5,13 +5,13 @@ import { lowStock } from './inventory';
 import { money } from './money';
 import { notify, queueMail } from './notify';
 import { draftPayStub, saveIssuedStub, type PayStubDraft } from './payroll';
-import { punchesBetween } from './timeclock';
+import { punchesBetween, PUNCH_LABEL } from './timeclock';
 import { fmtDate, fmtDateTime, fmtTime, uid } from './util';
 import type { CertRequest, PayStub, Punch, Shift, SignedDoc, Store, User } from './types';
 
 const METHOD: Record<string, string> = { cash: 'Efectivo', athmovil: 'ATH Móvil', card: 'Tarjeta' };
 export const methodLabel = (m: string) => METHOD[m] ?? m;
-const PUNCH_METHOD: Record<string, string> = { nfc: 'Sticker NFC', qr: 'QR del local', kiosk: 'QR dinámico', manual: 'Manual (admin)' };
+const PUNCH_METHOD: Record<string, string> = { nfc: 'Sticker NFC', qr: 'QR del local', kiosk: 'QR dinámico', tablet: 'En la tableta', manual: 'Manual (admin)' };
 export const punchMethodLabel = (m: string) => PUNCH_METHOD[m] ?? m;
 
 async function admins() {
@@ -199,7 +199,7 @@ export async function denyCertification(req: CertRequest, note: string) {
 
 export function punchRows(punches: Punch[], users: Map<string, User>, stores: Map<string, Store>) {
   return punches.map((p) => [
-    p.seq, users.get(p.employeeId)?.name ?? p.employeeId, stores.get(p.storeId)?.name ?? '', p.type === 'in' ? 'Entrada' : 'Salida',
+    p.seq, users.get(p.employeeId)?.name ?? p.employeeId, stores.get(p.storeId)?.name ?? '', PUNCH_LABEL[p.type] ?? p.type,
     fmtDateTime(p.at), punchMethodLabel(p.method), p.distanceM != null ? `${p.distanceM} m` : '—', p.note ?? '', p.hash.slice(0, 16),
   ]);
 }

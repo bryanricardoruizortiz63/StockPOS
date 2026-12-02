@@ -7,9 +7,13 @@ export interface PayrollRules {
   dailyOvertimeAfter: number | null; // horas (Ley 379 de PR: 8 h diarias); null = no aplica
   overtimeMultiplier: number; // 1.5 por defecto
   frequency: 'weekly' | 'biweekly' | 'semimonthly' | 'monthly';
+  /** Minutos de break que fija el administrador. */
+  breakMinutes: number;
+  /** Si el break se paga como tiempo trabajado. */
+  breakPaid: boolean;
 }
 
-export const DEFAULT_RULES: PayrollRules = { weeklyOvertimeAfter: 40, dailyOvertimeAfter: 8, overtimeMultiplier: 1.5, frequency: 'biweekly' };
+export const DEFAULT_RULES: PayrollRules = { weeklyOvertimeAfter: 40, dailyOvertimeAfter: 8, overtimeMultiplier: 1.5, frequency: 'biweekly', breakMinutes: 60, breakPaid: false };
 
 export async function getRules(): Promise<PayrollRules> {
   return { ...DEFAULT_RULES, ...((await getSetting<Partial<PayrollRules>>('payrollRules')) ?? {}) };
@@ -28,9 +32,16 @@ export async function ensureBuiltinDeductions() {
 
 export interface Interval { in: number; out: number; day: string }
 
-/** Empareja entradas con salidas. Una entrada sin salida queda abierta y no se paga. */
-export function pairPunches(punches: Punch[]): { intervals: Interval[]; open: Punch[] } {
-  const sorted = [...punches].sort((a, b) => a.at - b.at);
+/**
+ * Empareja entradas con salidas. Una entrada sin salida queda abierta y no se paga.
+ * Break no pagado: la salida a break cierra el tramo y el regreso abre otro.
+ * Break pagado: los ponches de break no cortan el tiempo.
+ */
+export function pairPunches(punches: Punch[], breakPaid = false): { intervals: Interval[]; open: Punch[] } {
+  const sorted = [...punches]
+    .filter((p) => !(breakPaid && (p.type === 'break-start' || p.type === 'break-end')))
+    .map((p) => (p.type === 'break-end' ? { ...p, type: 'in' as const } : p.type === 'break-start' ? { ...p, type: 'out' as const } : p))
+    .sort((a, b) => a.at - b.at);
   const intervals: Interval[] = [];
   const open: Punch[] = [];
   let pending: Punch | null = null;
@@ -91,7 +102,7 @@ export async function draftPayStub(user: User, storeId: string, periodStart: str
   const from = new Date(periodStart + 'T00:00:00-04:00').getTime();
   const to = new Date(periodEnd + 'T23:59:59.999-04:00').getTime();
   const punches = (await db.punches.where('[employeeId+at]').between([user.id, from], [user.id, to], true, true).toArray());
-  const { intervals, open } = pairPunches(punches);
+  const { intervals, open } = pairPunches(punches, rules.breakPaid);
   const { regularHours, overtimeHours } = computeHours(intervals, rules);
   const otRate = user.overtimeRate ?? Math.round(user.hourlyRate * rules.overtimeMultiplier);
   const regularPay = Math.round(regularHours * user.hourlyRate);

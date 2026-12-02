@@ -8,7 +8,7 @@ import { PROJECT_REF } from './config';
  * La llave privada se crea aquí sin posibilidad de exportarla y se guarda en una base aparte,
  * que NO se borra al cerrar sesión. El servidor solo conoce la llave pública.
  */
-export interface KioskDevice { id: 'this'; deviceId: string; storeName: string; color: string; key: CryptoKey; createdAt: number }
+export interface KioskDevice { id: 'this'; deviceId: string; storeId?: string; storeName: string; color: string; key: CryptoKey; createdAt: number }
 
 class DeviceDB extends Dexie {
   device!: Table<KioskDevice, string>;
@@ -30,7 +30,7 @@ export async function registerThisDevice(storeId: string, name: string) {
   const r = await callFn<{ deviceId: string; store: { name: string; color: string } }>('kiosk', {
     action: 'register', storeId, name, publicKey: { kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y },
   });
-  const dev: KioskDevice = { id: 'this', deviceId: r.deviceId, storeName: r.store.name, color: r.store.color, key: kp.privateKey, createdAt: Date.now() };
+  const dev: KioskDevice = { id: 'this', deviceId: r.deviceId, storeId, storeName: r.store.name, color: r.store.color, key: kp.privateKey, createdAt: Date.now() };
   await ddb.device.put(dev);
   return dev;
 }
@@ -38,6 +38,13 @@ export async function registerThisDevice(storeId: string, name: string) {
 export async function forgetThisDevice() { await ddb.device.delete('this'); }
 
 export interface KioskCode { payload: string; store: { name: string; color: string }; period: number; serverTime: number }
+
+/** Prueba firmada de que la petición sale de esta tableta. */
+export async function deviceProof(dev: KioskDevice) {
+  const ts = Date.now();
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, dev.key, new TextEncoder().encode(`${dev.deviceId}:${ts}`));
+  return { deviceId: dev.deviceId, ts, signature: b64(sig) };
+}
 
 /** Pide el QR vigente firmando "deviceId:hora" con la llave de la tableta. */
 export async function fetchKioskCode(dev: KioskDevice): Promise<KioskCode> {

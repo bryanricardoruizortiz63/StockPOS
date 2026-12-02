@@ -99,6 +99,13 @@ describe('nómina', () => {
     const { intervals } = pairPunches(punches);
     expect(computeHours(intervals, DEFAULT_RULES)).toMatchObject({ regularHours: 40, overtimeHours: 10 });
   });
+  it('el break no pagado se descuenta; el pagado no', () => {
+    const d = '2026-03-02';
+    const punches = [P('in', `${d}T08:00:00-04:00`), { type: 'break-start', at: Date.parse(`${d}T12:00:00-04:00`) } as Punch,
+      { type: 'break-end', at: Date.parse(`${d}T13:00:00-04:00`) } as Punch, P('out', `${d}T17:00:00-04:00`)];
+    expect(computeHours(pairPunches(punches).intervals, DEFAULT_RULES)).toMatchObject({ regularHours: 8, overtimeHours: 0 });
+    expect(computeHours(pairPunches(punches, true).intervals, DEFAULT_RULES)).toMatchObject({ regularHours: 8, overtimeHours: 1 });
+  });
   it('deducciones de porcentaje, fijas y plan médico', () => {
     const user = { deductionIds: ['ss', 'medicare', 'plan-medico', 'x'], healthPlan: 5000 } as User;
     const lines = computeDeductions(100000, user, [
