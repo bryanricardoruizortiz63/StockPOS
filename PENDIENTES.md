@@ -64,6 +64,22 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - **Quitar el botón "Al día"** de la barra de arriba. Solo aparece un aviso cuando hay un problema: **"Sin internet · 3 por subir"** o **"Error al sincronizar"**, para que el cajero sepa que hay ventas sin subir.
    - Costo: el plan gratis de Supabase incluye 200 conexiones simultáneas y 2 millones de mensajes al mes; una o varias tiendas pequeñas quedan muy por debajo. Gasta un poco más de batería en teléfonos que dejen la app abierta todo el día.
 
+14. **Registro de clientes al vender** (necesita una migración en Supabase).
+   - Al **iniciar cada venta**, la caja pide el **número de teléfono** del cliente.
+   - Si el número **ya está registrado**, muestra su nombre y sigue. Si **no aparece**, pide **nombre y apellido** y lo registra.
+   - El empleado puede **saltar este paso** ("Cliente no quiere dar datos") y vender normal; nunca bloquea la caja.
+   - El **administrador lo activa o desactiva** en Configuración (por tienda).
+   - Al registrar, preguntar **"¿Acepta recibir promociones por mensaje?"** (sí/no). La ley federal (TCPA) exige consentimiento para enviar promociones por texto; solo los que digan que sí entran en las listas de promociones.
+   - Cada venta queda ligada al cliente: el admin ve su historial (visitas, total comprado, última compra).
+   - Pantalla **Clientes** para el admin: buscar, editar, borrar (si el cliente lo pide), exportar.
+   - Los empleados solo ven nombre y teléfono del cliente que están atendiendo, no la lista completa.
+
+15. **Promociones a clientes registrados.** Opciones (por decidir):
+   - **Gratis:** la app arma la lista de clientes que aceptaron promociones y la exporta como **contactos (.vcf)** para el teléfono del negocio. Con **WhatsApp Business** (app gratis) se crea una **lista de difusión** y se envía la promo con foto y enlace. También botón por cliente que abre WhatsApp o Mensajes con el texto ya escrito.
+   - **Automático, con costo bajo:** mensajes de texto con Twilio (unos centavos por mensaje + registro A2P 10DLC obligatorio en EE. UU./PR con cargos iniciales y mensuales), o la API oficial de WhatsApp de Meta (cobra por cada mensaje de promoción).
+   - **Email gratis:** Resend (3,000 correos al mes gratis), si además se pide el correo del cliente (opcional).
+   - Cada promoción debe incluir cómo darse de baja ("Responde BAJA para no recibir más"), y la app marca al cliente como "no enviar".
+
 ## Hecho, falta publicar
 
 9. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
