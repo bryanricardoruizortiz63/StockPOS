@@ -37,14 +37,14 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - El **administrador** ve las solicitudes pendientes, las aprueba o rechaza con una nota, y el empleado recibe un aviso.
    - Lo aprobado aparece en el horario de ese día ("Libre", "Cita 2:00–4:00 pm", "Enfermo") y en el calendario del admin, para que se vea quién falta.
    - Las fotos se guardan en almacenamiento privado de Supabase: solo las ven el empleado que la subió y el administrador.
-   - Por decidir al hacerlo: si los días de enfermedad aprobados se pagan en la nómina (licencia por enfermedad) o solo quedan registrados.
+   - **Decidido:** el admin elige **al aprobar** si ese tiempo **se paga o no**, y cuántas horas (por defecto las horas de su turno de ese día). Lo pagado sale en el talonario como línea aparte ("Licencia por enfermedad", "Día personal"); lo no pagado solo queda registrado.
 
 11. **Días festivos y cierres que fija el administrador** (en Horarios).
    - El admin marca días sin trabajo: **feriados**, **cierre de la tienda**, inventario, etc., con un nombre ("Día de Reyes", "Cierre por inventario").
    - Puede ser para **una tienda o todas**, un día o varios.
    - Ese día aparece en el horario de todos como **"Cerrado · Día de Reyes"** y no se asignan turnos; si ya había turnos, la app avisa antes de guardar.
    - Opción de cargar de una vez los **feriados de Puerto Rico** del año (el admin decide cuáles aplican).
-   - Por decidir al hacerlo: si el feriado se paga (y a cuántas horas) o solo se marca como día sin trabajo.
+   - **Decidido:** el admin elige **al crear el día** si **se paga o no**, y cuántas horas (por defecto las horas del turno normal de cada empleado ese día). Lo pagado sale en el talonario como línea aparte ("Feriado: Día de Reyes").
 
 12. **Notificaciones al empleado** (aviso dentro de la app; y por email si se activa el correo).
    - **Horario listo**: cuando el admin publica el horario de la semana o del periodo.
