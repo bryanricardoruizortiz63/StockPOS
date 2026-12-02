@@ -80,6 +80,15 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - **Email gratis:** Resend (3,000 correos al mes gratis), si además se pide el correo del cliente (opcional).
    - Cada promoción debe incluir cómo darse de baja ("Responde BAJA para no recibir más"), y la app marca al cliente como "no enviar".
 
+16. **Firma del administrador en los documentos.**
+   - En **Configuración del admin › Mi firma**: un recuadro para **firmar con el dedo o el Apple Pencil** (iPad, teléfono) o con el ratón en la computadora. Botones Borrar y Guardar.
+   - También se puede **subir una foto** de la firma en papel (se le quita el fondo).
+   - Se guarda una sola vez y se puede cambiar cuando quiera; se guarda junto con su nombre y **cargo** ("Gerente", "Dueño").
+   - Se pone sola en: **certificaciones de empleo**, **talonarios**, **reportes de cierre de turno** y cualquier documento que diga "Firma del patrono". Si no hay firma guardada, el documento sale con la línea en blanco y la app lo recuerda.
+   - La imagen de la firma es solo visual; la autenticidad la sigue dando el QR y el código de verificación. Al aprobar cada documento se registra **quién lo firmó y cuándo**.
+   - La firma se guarda en almacenamiento privado: solo los administradores la ven y la usan. Si hay varios admins, cada uno tiene la suya y el documento lleva la de quien lo aprueba.
+   - Más adelante (opcional): que el **empleado firme** también (recibido de talonario, solicitud de certificación).
+
 ## Hecho, falta publicar
 
 9. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
