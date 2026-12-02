@@ -21,9 +21,16 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - Cerrar sesión solo en ese dispositivo (`signOut({ scope: 'local' })`).
    - Si una sesión vence o se cerró en otro lado, renovarla y reintentar; si no se puede, avisar "Tu sesión se cerró; vuelve a entrar".
 
+8. **Formato de hora y zona horaria.**
+   - Toda hora en **formato de 12 horas por defecto** (hoy los horarios se ven en hora militar, por ejemplo en el editor de horarios y en "Mi horario").
+   - En **Configuración de cada usuario** (también empleados): elegir **12 o 24 horas**. Es una preferencia personal de cada quien.
+   - **Zona horaria**: la fija el **administrador por tienda** (en Tiendas). Los empleados de esa tienda y la tableta de esa tienda usan esa zona automáticamente; el empleado no la cambia.
+   - Hoy la zona está fija en Puerto Rico (America/Puerto_Rico, UTC−4) en el código: fechas, ponches, horarios, nómina, reportes y PDF. Hay que cambiar esos lugares (unos 15) para que usen la zona de la tienda.
+   - La zona queda guardada en la tienda en la base de datos, así que se sincroniza a todos los dispositivos.
+
 ## Hecho, falta publicar
 
-8. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
+9. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
    - El empleado ve sus ponches de los últimos 30 días y puede pedir corregir la hora de cualquiera, con razón opcional.
    - No cuenta hasta que el administrador la aprueba. El ponche original se queda guardado (firmado y encadenado).
    - El administrador ve "Correcciones pendientes" en Ponches y aprueba o rechaza con una nota; el empleado recibe un aviso.
