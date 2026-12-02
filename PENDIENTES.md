@@ -1,0 +1,32 @@
+# Arreglos pendientes de StockPOS
+
+Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
+
+## Requiere acceso a Supabase (BS Security)
+
+1. **Aplicar la migración de correcciones de ponche** (`supabase/migrations/0007_punch_corrections.sql`).
+   La función ya está hecha en la app y probada en modo local (ver abajo), pero necesita esta tabla en el servidor antes de publicarse.
+2. **Reconectar el conector de Supabase** en Claude con la organización de BS Security marcada, para poder aplicar cambios y revisar registros.
+
+## Solo app (no tocan la base de datos)
+
+3. **PDF: el pie de firma se superpone con la tabla** cuando el documento tiene más de una página.
+   - Reservar espacio al fondo de cada página para el pie.
+   - Pie mínimo: QR + código de verificación grande para escribir a mano + "Verifica en …/verificar · Página X de Y".
+   - Quitar del pie el SHA-256 y la llave (siguen en el sistema y en la hoja "Verificación" del Excel).
+4. **Aviso en Ponches de dónde ver el QR**: "Para mostrar el QR de ponche, autoriza la tableta de la tienda en Tiendas › Ponches: NFC y QR", con botón directo.
+5. **Barra de abajo descentrada en el teléfono**: usa 5 columnas aunque el empleado tenga 4 botones; que use tantas columnas como botones.
+6. **Zoom automático del iPhone** al escribir (campos de 15 px): poner los campos en 16 px en el teléfono para que la pantalla no quede desplazada.
+7. **"Sesión inválida" al ponchar**: cerrar sesión en un dispositivo cierra la sesión de esa cuenta en todos.
+   - Cerrar sesión solo en ese dispositivo (`signOut({ scope: 'local' })`).
+   - Si una sesión vence o se cerró en otro lado, renovarla y reintentar; si no se puede, avisar "Tu sesión se cerró; vuelve a entrar".
+
+## Hecho, falta publicar
+
+8. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
+   - El empleado ve sus ponches de los últimos 30 días y puede pedir corregir la hora de cualquiera, con razón opcional.
+   - No cuenta hasta que el administrador la aprueba. El ponche original se queda guardado (firmado y encadenado).
+   - El administrador ve "Correcciones pendientes" en Ponches y aprueba o rechaza con una nota; el empleado recibe un aviso.
+   - La nómina y las horas usan la hora aprobada. Una solicitud decidida no se puede cambiar.
+   - Probado: prueba automática + prueba en modo local (7.00 h → 7.50 h al aprobar 3:00 → 3:30 pm).
+   - Para publicarla: aplicar primero la migración del punto 1.
