@@ -39,6 +39,23 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - Las fotos se guardan en almacenamiento privado de Supabase: solo las ven el empleado que la subió y el administrador.
    - Por decidir al hacerlo: si los días de enfermedad aprobados se pagan en la nómina (licencia por enfermedad) o solo quedan registrados.
 
+11. **Días festivos y cierres que fija el administrador** (en Horarios).
+   - El admin marca días sin trabajo: **feriados**, **cierre de la tienda**, inventario, etc., con un nombre ("Día de Reyes", "Cierre por inventario").
+   - Puede ser para **una tienda o todas**, un día o varios.
+   - Ese día aparece en el horario de todos como **"Cerrado · Día de Reyes"** y no se asignan turnos; si ya había turnos, la app avisa antes de guardar.
+   - Opción de cargar de una vez los **feriados de Puerto Rico** del año (el admin decide cuáles aplican).
+   - Por decidir al hacerlo: si el feriado se paga (y a cuántas horas) o solo se marca como día sin trabajo.
+
+12. **Notificaciones al empleado** (aviso dentro de la app; y por email si se activa el correo).
+   - **Horario listo**: cuando el admin publica el horario de la semana o del periodo.
+   - **Cambio en su horario**: qué día cambió y cómo ("Martes: 9:00 am–5:00 pm → 1:00–9:00 pm").
+   - **Corrección de ponche aprobada o rechazada**, con la nota del admin. (Ya existe en la parte hecha del punto 9.)
+   - **Solicitud de tiempo libre aprobada o rechazada** (punto 10).
+   - **Día festivo o cierre nuevo** (punto 11).
+   - **Talonario y certificación de empleo listos** (revisar que ya avisen igual).
+   - Para que "horario listo" tenga sentido, el horario se guarda primero como **borrador** y el admin lo **publica**; los empleados no lo ven ni reciben aviso hasta publicarlo. Los cambios después de publicado avisan solos.
+   - Más adelante: notificaciones push en el teléfono (requiere la app instalada y permiso del usuario).
+
 ## Hecho, falta publicar
 
 9. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
