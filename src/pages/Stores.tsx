@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { MapPin, MonitorSmartphone, Nfc, Plus, Printer, RefreshCw } from 'lucide-react';
 import { db } from '../lib/db';
@@ -23,6 +23,13 @@ export default function StoresPage() {
   const stores = useLiveQuery(() => db.stores.orderBy('name').toArray(), []) ?? [];
   const [edit, setEdit] = useState<Store | 'new' | null>(null);
   const [punch, setPunch] = useState<Store | null>(null);
+  // /tiendas?ponches=<id> abre directo la sección de ponches de esa tienda (enlace desde Ponches).
+  const [params, setParams] = useSearchParams();
+  const want = params.get('ponches');
+  useEffect(() => {
+    const s = want && stores.find((x) => x.id === want);
+    if (s) { setPunch(s); setParams({}, { replace: true }); }
+  }, [want, stores, setParams]);
   return (
     <>
       <PageHeader title="Tiendas" description="Cada tienda tiene sus empleados, productos, IVU y color." actions={<Button onClick={() => setEdit('new')} icon={<Plus className="size-4" />}>Nueva tienda</Button>} />

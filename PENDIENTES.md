@@ -1,5 +1,7 @@
 # Arreglos pendientes de StockPOS
 
+**Parte 1 hecha (3 dic 2026):** puntos 1, 3, 4, 5, 6, 7, 9 y 17, más el logo de StockPOS en el encabezado de los PDF. El punto 2 ya no aplica (el proyecto volvió a la cuenta personal y el conector funciona).
+
 Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
 
 ## Requiere acceso a Supabase (BS Security)
@@ -103,7 +105,7 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - El empleado ve su PIN **dentro de la app** (Mis documentos › "Ver mi PIN de documentos"), con su sesión iniciada. Nunca se envía en el mismo correo.
    - El PIN es **uno fijo por empleado** (no uno distinto por talonario), para que no tenga que buscarlo cada vez. El empleado puede cambiarlo; el admin puede generarle uno nuevo si lo olvida.
    - Con el PIN puede **ver, descargar e imprimir** el documento. Dentro de la app también pide el PIN antes de mostrar el talonario.
-   - Por decidir: si aplicarlo también a la certificación de empleo (recomendado, porque lleva el salario).
+   - **Decidido:** solo en talonarios; la certificación de empleo va sin PIN.
    - Nota técnica: la protección por contraseña del PDF evita que lo abra quien reciba el correo por error, pero no es cifrado fuerte. Por eso el correo además deja de llevar el monto en el texto.
 
 ## Hecho, falta publicar

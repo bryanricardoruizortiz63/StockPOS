@@ -16,7 +16,7 @@ import { CLOUD } from '../lib/config';
 import { supabase } from '../lib/cloud';
 import { totpFactor } from '../lib/cloudAuth';
 import { devicePasskeys, saveDevicePasskeys } from '../lib/webauthn';
-import { Button, Field, Input, PageHeader, Panel, Sheet } from '../components/ui';
+import { Button, Field, Input, PasswordInput, PageHeader, Panel, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
 
 function Status({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
@@ -87,7 +87,7 @@ export default function SettingsPage() {
           ))}
           {bio && <li className="px-5 py-4"><Button size="sm" variant="secondary" onClick={addPasskey} icon={<Fingerprint className="size-4" />}>Añadir Face ID / huella de este dispositivo</Button></li>}
           <li className="flex flex-wrap items-end gap-3 border-t border-line/60 px-5 py-4">
-            <Field label="Nueva contraseña" htmlFor="npw"><Input id="npw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className="w-64" /></Field>
+            <Field label="Nueva contraseña" htmlFor="npw"><PasswordInput id="npw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className="w-64" /></Field>
             <Button variant="secondary" disabled={!pw} onClick={changePw}>Cambiar</Button>
           </li>
         </ul>

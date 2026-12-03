@@ -165,7 +165,7 @@ function BottomBar() {
   return (
     <>
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-adoquin text-on-adoquin lg:hidden" aria-label="Principal">
-        <div className="grid h-16 grid-cols-5">
+        <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, minmax(0, 1fr))` }}>
           {primary.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => clsx('flex flex-col items-center justify-center gap-1 text-[11px] font-semibold', isActive ? 'text-facade' : 'text-on-adoquin-2')}>
               {i.icon}{i.label}

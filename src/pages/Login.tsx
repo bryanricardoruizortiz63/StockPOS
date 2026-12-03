@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Fingerprint } from 'lucide-react';
-import { Button, Field, Input } from '../components/ui';
+import { Button, Field, Input, PasswordInput } from '../components/ui';
 import { errMsg } from '../components/toast';
 import { loginWithPasskey, loginWithSecret } from '../lib/auth';
 import { biometricsAvailable } from '../lib/webauthn';
@@ -54,7 +54,7 @@ export function LoginPage({ kiosk, onClock }: { kiosk?: KioskDevice; onClock?: (
       )}
       <form onSubmit={submit} className="flex flex-col gap-5">
         <Field label="Correo electrónico" htmlFor="email"><Input id="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Contraseña o PIN" htmlFor="pw"><Input id="pw" type="password" required autoComplete="current-password" value={secret} onChange={(e) => setSecret(e.target.value)} /></Field>
+        <Field label="Contraseña o PIN" htmlFor="pw"><PasswordInput id="pw" required autoComplete="current-password" value={secret} onChange={(e) => setSecret(e.target.value)} /></Field>
         {error && <p className="text-sm font-medium text-bad" role="alert">{error}</p>}
         <Button type="submit" size="lg" busy={busy === 'pw'}>Entrar</Button>
         {bio && (

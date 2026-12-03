@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Eye, EyeOff, Loader2, X } from 'lucide-react';
 import { clsx } from '../lib/util';
 import { money, toCents } from '../lib/money';
 
@@ -47,11 +47,25 @@ export function Field({ label, hint, error, optional, children, htmlFor }: { lab
 
 /** Ancho completo salvo que el llamador pida otro (w-32, min-w-…). */
 const widthOf = (c?: string) => (c && /(^|\s)w-/.test(c) ? '' : 'w-full');
-const inputCls = 'h-11 rounded-xl bg-white px-3.5 text-[15px] text-ink ring-1 ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-facade-deep disabled:bg-cal-2';
+const inputCls = 'h-11 rounded-xl bg-white px-3.5 text-base sm:text-[15px] text-ink ring-1 ring-line placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-facade-deep disabled:bg-cal-2';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={clsx(inputCls, widthOf(className), className)} {...rest} />;
 });
+/** Contraseña o PIN con botón de ojo para mostrar u ocultar lo escrito. */
+export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>>(function PasswordInput({ className, ...rest }, ref) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className={clsx('relative', widthOf(className), className?.match(/(^|\s)w-\S+/)?.[0])}>
+      <input ref={ref} type={show ? 'text' : 'password'} className={clsx(inputCls, 'w-full pr-12')} {...rest} />
+      <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'Ocultar' : 'Mostrar'} aria-pressed={show}
+        className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-facade-deep">
+        {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+      </button>
+    </div>
+  );
+});
+
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select className={clsx(inputCls, widthOf(className), 'appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%234a5468%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-[right_12px_center] bg-no-repeat pr-9', className)} {...rest}>{children}</select>;
 }

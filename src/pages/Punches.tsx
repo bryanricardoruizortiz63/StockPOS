@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { Download, FileSpreadsheet, MonitorSmartphone, Plus, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Download, FileSpreadsheet, MonitorSmartphone, Plus, QrCode, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { exportPunches, punchMethodLabel } from '../lib/flows';
@@ -62,6 +62,14 @@ export default function PunchesPage() {
       {chain && (chain.ok
         ? <Banner tone="good" icon={<ShieldCheck className="size-5 shrink-0" />}>Registro íntegro: {chain.count} ponches verificados.</Banner>
         : <Banner tone="bad" icon={<ShieldAlert className="size-5 shrink-0" />}>La cadena está rota en el ponche #{chain.brokenAt}. Ese registro o uno posterior fue alterado.</Banner>)}
+      {CLOUD && (
+        <div className="mt-3">
+          <Banner tone="facade" icon={<QrCode className="size-5 shrink-0" />}
+            action={<Link to={`/tiendas?ponches=${store.id}`}><Button size="sm" variant="secondary">Autorizar tableta</Button></Link>}>
+            Para mostrar el QR de ponche, autoriza la tableta de la tienda en <b>Tiendas › Ponches: NFC y QR</b>. Después, en esa tableta, abre <b>Reloj de ponche</b>.
+          </Banner>
+        </div>
+      )}
       <CorrectionRequests storeId={store.id} names={names} />
 
       <div className="mt-5 flex flex-wrap items-end gap-3">
