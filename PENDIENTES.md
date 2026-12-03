@@ -89,6 +89,23 @@ Lista para dividir y hacer por partes. Nada de esto está publicado todavía.
    - La firma se guarda en almacenamiento privado: solo los administradores la ven y la usan. Si hay varios admins, cada uno tiene la suya y el documento lleva la de quien lo aprueba.
    - Más adelante (opcional): que el **empleado firme** también (recibido de talonario, solicitud de certificación).
 
+17. **Ojito para ver la contraseña** en todos los campos de contraseña y PIN: inicio de sesión, configuración inicial, Configuración (cambiar contraseña) y Empleados (crear/cambiar contraseña). Botón con ícono de ojo que muestra u oculta lo escrito.
+
+18. **Correos más profesionales** (talonario, certificación, cierre de turno y demás).
+   - Hoy el correo del talonario dice "Hola Juan:" y muestra el **pago neto** en el mismo correo.
+   - Cambiar a: saludo formal con nombre completo ("Estimado(a) Juan Pérez:"), texto cordial y breve, **sin montos ni datos sensibles** en el cuerpo del correo.
+   - Diseño HTML con el nombre y color de la tienda, firma del negocio (nombre, dirección, teléfono) y nota de "Correo automático, no responder" con a quién contactar.
+   - Ejemplo talonario: "Le informamos que su talonario de pago correspondiente al periodo del 1 al 15 de diciembre de 2026 está disponible. Puede verlo en StockPOS › Mis documentos. Para abrir el documento adjunto necesitará su PIN de documentos, disponible en la aplicación."
+   - Revisar el mismo tono en la certificación de empleo y el reporte de cierre al admin.
+
+19. **PIN para abrir los talonarios.**
+   - El PDF del talonario que va por correo sale **protegido con un PIN**: sin el PIN no se abre.
+   - El empleado ve su PIN **dentro de la app** (Mis documentos › "Ver mi PIN de documentos"), con su sesión iniciada. Nunca se envía en el mismo correo.
+   - El PIN es **uno fijo por empleado** (no uno distinto por talonario), para que no tenga que buscarlo cada vez. El empleado puede cambiarlo; el admin puede generarle uno nuevo si lo olvida.
+   - Con el PIN puede **ver, descargar e imprimir** el documento. Dentro de la app también pide el PIN antes de mostrar el talonario.
+   - Por decidir: si aplicarlo también a la certificación de empleo (recomendado, porque lleva el salario).
+   - Nota técnica: la protección por contraseña del PDF evita que lo abra quien reciba el correo por error, pero no es cifrado fuerte. Por eso el correo además deja de llevar el monto en el texto.
+
 ## Hecho, falta publicar
 
 9. **Correcciones de ponche por el empleado** (en la rama `claude/gifted-hypatia-rqj7uy`, sin PR todavía):
