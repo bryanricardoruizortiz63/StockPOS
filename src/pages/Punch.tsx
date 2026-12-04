@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CheckCircle2, Coffee, LogIn, LogOut, MapPin, Nfc, QrCode, ShieldCheck, Tablet } from 'lucide-react';
-import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { checkGeofence, getLocation, lastPunch, NEXT_ACTIONS, PUNCH_LABEL, recordPunch, validatePresence, workStateOf } from '../lib/timeclock';
 import { nfcSupported, readTag } from '../lib/nfc';
-import { currentShift, punchMethodLabel } from '../lib/flows';
+import { currentShift } from '../lib/flows';
 import { getRules } from '../lib/payroll';
 import { deviceProof, thisKiosk, type KioskDevice } from '../lib/kioskDevice';
 import { clsx, fmtDate, fmtDateTime, fmtTime } from '../lib/util';
 import type { Punch, PunchType } from '../lib/types';
-import { Badge, Banner, Button, PageHeader, Panel } from '../components/ui';
+import { Banner, Button, PageHeader, Panel } from '../components/ui';
 import { Scanner } from '../components/Scanner';
+import { PunchHistory } from '../components/PunchHistory';
 import { errMsg } from '../components/toast';
 import { CLOUD } from '../lib/config';
 import { notify } from '../lib/notify';
@@ -24,7 +24,6 @@ export default function PunchPage() {
   const { user, store } = useActive();
   const last = useLiveQuery(async () => (await lastPunch(user.id)) ?? null, [user.id]);
   const shift = useLiveQuery(async () => (await currentShift(user.id, store.id)) ?? null, [user.id, store.id]);
-  const recent = useLiveQuery(() => db.punches.where('[employeeId+at]').between([user.id, Date.now() - 14 * 864e5], [user.id, Infinity]).reverse().toArray(), [user.id]) ?? [];
   const [step, setStep] = useState<Step>('idle');
   const [action, setAction] = useState<PunchType | null>(null);
   const [qr, setQr] = useState(false);
@@ -144,17 +143,7 @@ export default function PunchPage() {
         </div>
       </Panel>
 
-      <Panel className="mt-5" title="Mis ponches (14 días)">
-        {recent.length === 0 ? <p className="px-5 py-8 text-center text-ink-2">Sin ponches recientes.</p> : (
-          <ul>{recent.map((p) => (
-            <li key={p.id} className="num flex items-center gap-3 border-b border-line/60 px-5 py-2.5 last:border-0">
-              <Badge tone={p.type === 'in' ? 'good' : p.type.startsWith('break') ? 'warn' : 'neutral'}>{PUNCH_LABEL[p.type]}</Badge>
-              <span className="flex-1">{fmtDateTime(p.at)}</span>
-              <span className="text-sm text-ink-2">{punchMethodLabel(p.method)}</span>
-            </li>
-          ))}</ul>
-        )}
-      </Panel>
+      <PunchHistory userId={user.id} />
       <Scanner open={qr} qr onClose={() => { setQr(false); setAction(null); }} title={action ? `${PUNCH_LABEL[action]}: escanea el QR` : 'Escanear QR'} manualLabel="Código del QR"
         onResult={(code) => { setQr(false); if (action) void punch(action, { payload: code, method: 'qr' }); }} />
     </div>

@@ -6,7 +6,7 @@ import { useActive } from '../lib/session';
 import { certificationPdf, exportPunches, payStubPdf } from '../lib/flows';
 import { verificationCode } from '../lib/docs';
 import { money } from '../lib/money';
-import { addDays, dayKey, downloadBlob, fmtDate, uid } from '../lib/util';
+import { addDays, dayEnd, dayKey, dayStart, downloadBlob, fmtDate, uid } from '../lib/util';
 import { Badge, Button, Checkbox, Empty, Field, Input, PageHeader, Panel, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
 
@@ -21,7 +21,7 @@ export default function DocumentsPage() {
   async function myPunches() {
     try {
       const to = dayKey(), from = addDays(to, -89);
-      const r = await exportPunches(new Date(`${from}T00:00:00-04:00`).getTime(), new Date(`${to}T23:59:59-04:00`).getTime(), `Mis ponches · ${user.name}`, user.id);
+      const r = await exportPunches(dayStart(from), dayEnd(to), `Mis ponches · ${user.name}`, user.id);
       downloadBlob(r.pdf, `mis-ponches-${to}.pdf`);
     } catch (e) { toast(errMsg(e), 'bad'); }
   }

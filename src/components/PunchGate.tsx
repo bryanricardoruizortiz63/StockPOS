@@ -8,7 +8,7 @@ import { fmtTime } from '../lib/util';
 import { Button } from './ui';
 
 /** Lo que un empleado puede abrir sin haber ponchado. */
-const OPEN = ['/ponchar', '/horario', '/documentos', '/avisos', '/verificar'];
+const OPEN = ['/ponchar', '/horario', '/documentos', '/avisos', '/verificar', '/preferencias'];
 
 /**
  * Un empleado no puede cobrar, abrir ni cuadrar caja ni tocar inventario

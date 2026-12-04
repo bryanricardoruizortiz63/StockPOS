@@ -118,6 +118,31 @@ describe('nómina', () => {
   });
 });
 
+describe('correcciones de ponche', () => {
+  it('solo el dueño, hasta 30 días, y la nómina usa la hora aprobada', async () => {
+    const { store, admin } = await setup();
+    const { db } = await import('./db');
+    const { setActor } = await import('./actor');
+    const { requestCorrection, decideCorrection, applyCorrections } = await import('./corrections');
+    setActor(admin.id);
+    const inP = await recordPunch({ storeId: store.id, employeeId: admin.id, method: 'kiosk', type: 'in', at: Date.parse('2026-03-02T08:00:00-04:00') });
+    const outP = await recordPunch({ storeId: store.id, employeeId: admin.id, method: 'kiosk', type: 'out', at: Date.parse('2026-03-02T15:00:00-04:00') });
+    const now = Date.parse('2026-03-10T12:00:00-04:00');
+    const c = await requestCorrection(outP, Date.parse('2026-03-02T15:30:00-04:00'), 'Olvidé ponchar', now);
+    await expect(requestCorrection(outP, Date.parse('2026-03-02T15:45:00-04:00'), '', now)).rejects.toThrow(/pendiente/);
+    await expect(requestCorrection(inP, Date.parse('2026-03-02T08:30:00-04:00'), '', Date.parse('2026-04-15T12:00:00-04:00'))).rejects.toThrow(/30 días/);
+    setActor('otro');
+    await expect(requestCorrection(inP, Date.parse('2026-03-02T08:30:00-04:00'), '', now)).rejects.toThrow(/propios/);
+    setActor(admin.id);
+    const hours = () => db.punchCorrections.toArray().then((cs) => computeHours(pairPunches(applyCorrections([inP, outP], cs)).intervals, DEFAULT_RULES).regularHours);
+    expect(await hours()).toBe(7);
+    await decideCorrection(c.id, true);
+    expect(await hours()).toBe(7.5);
+    expect((await db.punches.get(outP.id))!.at).toBe(outP.at); // el ponche original no cambia
+    await expect(decideCorrection(c.id, false)).rejects.toThrow(/decidida/);
+  });
+});
+
 describe('horarios rotativos', () => {
   it('alterna semanas en un ciclo de 2', () => {
     const s: Schedule = { id: 's', employeeId: 'e', storeId: 'x', kind: 'rotation', cycleWeeks: 2, startDate: '2026-03-01', updatedAt: 0,
@@ -134,5 +159,32 @@ describe('documentos firmados', () => {
     const { db } = await import('./db');
     await db.docs.update(doc.id, { payload: { net: 999999 } });
     expect((await verifyDocument(verificationCode(doc))).status).toBe('tampered');
+  });
+});
+
+describe('zona horaria y formato de hora', async () => {
+  const u = await import('./util');
+  it('convierte hora de pared de la tienda a instante y de vuelta', () => {
+    expect(new Date(u.zonedToTs('2026-12-03T09:30', 'America/Puerto_Rico')).toISOString()).toBe('2026-12-03T13:30:00.000Z');
+    expect(new Date(u.zonedToTs('2026-12-03T09:30', 'America/New_York')).toISOString()).toBe('2026-12-03T14:30:00.000Z');
+    expect(new Date(u.zonedToTs('2026-07-03T09:30', 'America/New_York')).toISOString()).toBe('2026-07-03T13:30:00.000Z'); // horario de verano
+    expect(u.tsToZonedInput(Date.parse('2026-12-03T13:30:00Z'), 'America/Puerto_Rico')).toBe('2026-12-03T09:30');
+    expect(u.dayKey(Date.parse('2026-12-04T02:00:00Z'), 'America/Puerto_Rico')).toBe('2026-12-03');
+    expect(u.dayEnd('2026-12-03', 'America/Puerto_Rico') - u.dayStart('2026-12-03', 'America/Puerto_Rico')).toBe(864e5 - 1);
+  });
+  it('muestra la hora en 12 o 24 horas según la preferencia', () => {
+    u.setTimePrefs({ hour12: true });
+    expect(u.fmtClock('14:05')).toBe('2:05 p. m.');
+    expect(u.fmtClock('00:30')).toBe('12:30 a. m.');
+    expect(u.fmtClock('09:00', true)).toBe('9:00a');
+    u.setTimePrefs({ hour12: false });
+    expect(u.fmtClock('14:05')).toBe('14:05');
+    expect(u.fmtTime(Date.parse('2026-12-03T18:05:00Z'))).toMatch(/14:05/);
+    u.setTimePrefs({ hour12: true });
+    expect(u.fmtTime(Date.parse('2026-12-03T18:05:00Z'))).toMatch(/2:05/);
+  });
+  it('una zona inválida vuelve a Puerto Rico', () => {
+    u.setTimePrefs({ tz: 'Nada/Inventado' });
+    expect(u.activeTz()).toBe('America/Puerto_Rico');
   });
 });

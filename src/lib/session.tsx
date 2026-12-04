@@ -8,6 +8,7 @@ import type { Store, User } from './types';
 import { supabase, licenseStatus, type License } from './cloud';
 import { cloudSignOut, currentAal, loadProfile, mfaDoneToday } from './cloudAuth';
 import { startSync, syncNow } from './sync';
+import { DEFAULT_TZ, setTimePrefs } from './util';
 
 interface SessionValue {
   ready: boolean;
@@ -83,6 +84,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [user, allStores]);
 
   const store = stores.find((s) => s.id === sess.storeId) ?? stores[0];
+  // Antes de pintar: la zona de la tienda activa y el formato de hora del usuario.
+  setTimePrefs({ tz: store?.timezone ?? DEFAULT_TZ, hour12: user?.prefs?.hour12 ?? true });
 
   useEffect(() => {
     if (store) document.documentElement.dataset.facade = store.color;

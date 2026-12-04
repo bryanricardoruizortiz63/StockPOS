@@ -34,6 +34,7 @@ const CertificationsPage = lazy(() => import('./pages/Certifications'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
 const StoresPage = lazy(() => import('./pages/Stores'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
+const PreferencesPage = lazy(() => import('./pages/Preferences'));
 const OutboxPage = lazy(() => import('./pages/Outbox'));
 const NoticesPage = lazy(() => import('./pages/Notices'));
 
@@ -100,6 +101,7 @@ export function App() {
           <Route path="reportes" element={A(<ReportsPage />)} />
           <Route path="tiendas" element={A(<StoresPage />)} />
           <Route path="configuracion" element={A(<SettingsPage />)} />
+          <Route path="preferencias" element={<PreferencesPage />} />
           <Route path="salida" element={A(<OutboxPage />)} />
           <Route path="avisos" element={<NoticesPage />} />
           <Route path="verificar" element={<VerifyPage />} />

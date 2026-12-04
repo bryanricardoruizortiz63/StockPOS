@@ -27,11 +27,11 @@ export async function cloudSignIn(email: string, password: string): Promise<User
   }
   const profile = await loadProfile(data.user.id);
   if (!profile) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     throw new Error('Tu cuenta no tiene acceso a StockPOS, o el período de prueba terminó.');
   }
   if (profile.active === false) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     throw new Error('Esta cuenta está desactivada. Habla con tu administrador.');
   }
   return profile;
@@ -41,7 +41,7 @@ export async function cloudSignIn(email: string, password: string): Promise<User
 export async function cloudSignOut() {
   try { await syncNow(); } catch { /* sin internet: lo pendiente se pierde solo si se borra */ }
   stopSync();
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: 'local' });
   await resetLocalDb();
   clearSyncMarks();
 }

@@ -45,6 +45,7 @@ export const SPECS: Spec[] = [
   { local: 'docs', remote: 'docs', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.kind) }), push: false },
   { local: 'outbox', remote: 'outbox', key: 'id', cols: () => ({}), push: true, strip: ['attachment'] },
   { local: 'kioskDevices', remote: 'kiosk_devices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy), kind: 'kiosk' }), push: true },
+  { local: 'punchCorrections', remote: 'punch_corrections', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.status) }), push: true },
   { local: 'notices', remote: 'notices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.userId), kind: s(r.forRole) }), push: true },
 ];
 
@@ -81,6 +82,11 @@ function toRemote(sp: Spec, r: Row) {
   return { id: String(r[sp.key]), ...sp.cols(r), data: rest, deleted: false };
 }
 
+/** Una tabla que aún no existe en el servidor (migración pendiente) no detiene la sincronización. */
+function missingTable(e: { code?: string; message?: string }) {
+  return e.code === 'PGRST205' || e.code === '42P01' || /does not exist|could not find the table/i.test(e.message ?? '');
+}
+
 // ---------- Subir ----------
 async function pushTable(sp: Spec) {
   const t = tableOf(sp.local);
@@ -90,7 +96,7 @@ async function pushTable(sp: Spec) {
   const ids = remote.map((r) => r.id);
   // Qué filas ya existen (y el usuario puede ver): esas se actualizan; las demás se insertan.
   const { data: existing, error: selErr } = await supabase.from(sp.remote).select('id').in('id', ids);
-  if (selErr) throw selErr;
+  if (selErr) { if (missingTable(selErr)) return 0; throw selErr; }
   const have = new Set((existing ?? []).map((e) => e.id as string));
   const inserts = remote.filter((r) => !have.has(r.id));
   const failed = new Set<string>();
@@ -136,7 +142,7 @@ async function pullTable(sp: Spec) {
     const from = new Date(Date.parse(since) - 30_000).toISOString();
     const { data, error } = await supabase.from(sp.remote).select('id, data, updated_at, deleted')
       .gt('updated_at', from).order('updated_at').limit(500);
-    if (error) throw error;
+    if (error) { if (missingTable(error)) return; throw error; }
     if (!data?.length) break;
     const puts: Row[] = [];
     const dels: string[] = [];

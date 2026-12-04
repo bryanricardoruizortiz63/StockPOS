@@ -21,7 +21,7 @@ Deno.serve(handler(async (req) => {
     const data = { id, storeId, name, publicKey: { kty: 'EC', crv: 'P-256', x: pk.x, y: pk.y }, createdAt: Date.now(), createdBy: me.id, revoked: false };
     const { error } = await db.from('kiosk_devices').insert({ id, store_id: storeId, user_id: me.id, kind: 'kiosk', data });
     if (error) throw new HttpError(500, 'No se pudo autorizar la tableta.');
-    return json({ deviceId: id, store: { name: store.data.name, color: store.data.color } });
+    return json({ deviceId: id, store: { name: store.data.name, color: store.data.color, timezone: store.data.timezone ?? 'America/Puerto_Rico' } });
   }
 
   if (b.action === 'code') {
@@ -45,7 +45,7 @@ Deno.serve(handler(async (req) => {
     if (!dev.data.lastSeen || Date.now() - dev.data.lastSeen > 5 * 60_000) {
       await db.from('kiosk_devices').update({ data: { ...dev.data, lastSeen: Date.now() } }).eq('id', deviceId);
     }
-    return json({ payload: `stockpos:kiosk:${storeId}:${code}`, store: { name: store.data.name, color: store.data.color }, period: 30, serverTime: Date.now() });
+    return json({ payload: `stockpos:kiosk:${storeId}:${code}`, store: { name: store.data.name, color: store.data.color, timezone: store.data.timezone ?? 'America/Puerto_Rico' }, period: 30, serverTime: Date.now() });
   }
 
   throw new HttpError(400, 'Acción desconocida.');

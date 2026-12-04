@@ -20,18 +20,35 @@ export interface PdfSpec {
 const INK: [number, number, number] = [29, 36, 51];
 const SLATE: [number, number, number] = [43, 58, 82];
 
+type Pdf = InstanceType<typeof import('jspdf').jsPDF>;
+
+/** Logo de StockPOS (el mismo de public/icon.svg) dibujado en vectores para que salga nítido. */
+function drawLogo(pdf: Pdf, x: number, y: number, size: number) {
+  const k = size / 512;
+  pdf.setFillColor(43, 58, 82).roundedRect(x, y, size, size, 96 * k, 96 * k, 'F');
+  pdf.setFillColor(246, 244, 239);
+  for (const [bx, bw] of [[96, 48], [168, 24], [216, 56], [296, 24], [344, 72]]) pdf.roundedRect(x + bx * k, y + 120 * k, bw * k, 272 * k, 6 * k, 6 * k, 'F');
+  pdf.setFillColor(232, 115, 90).roundedRect(x + 96 * k, y + 372 * k, 320 * k, 40 * k, 8 * k, 8 * k, 'F');
+  pdf.setDrawColor(246, 244, 239).setLineWidth(0.75).roundedRect(x, y, size, size, 96 * k, 96 * k, 'S');
+}
+
 export async function buildPdf(spec: PdfSpec): Promise<Blob> {
   const [{ jsPDF }, { default: autoTable }, QR] = await Promise.all([
     import('jspdf'), import('jspdf-autotable'), import('qrcode'),
   ]);
   const pdf = new jsPDF({ unit: 'pt', format: 'letter' });
   const W = pdf.internal.pageSize.getWidth();
+  const H = pdf.internal.pageSize.getHeight();
   const M = 48;
+  // Espacio reservado al fondo de cada página para el pie de verificación.
+  const FOOT = spec.doc ? 116 : 56;
+  const LIMIT = H - FOOT;
 
   pdf.setFillColor(...SLATE);
   pdf.rect(0, 0, W, 64, 'F');
   pdf.setTextColor(246, 244, 239);
-  pdf.setFont('helvetica', 'bold').setFontSize(16).text('StockPOS', M, 40);
+  drawLogo(pdf, M, 16, 32);
+  pdf.setFont('helvetica', 'bold').setFontSize(16).text('StockPOS', M + 42, 38);
   if (spec.storeName) pdf.setFont('helvetica', 'normal').setFontSize(11).text(spec.storeName, W - M, 40, { align: 'right' });
 
   pdf.setTextColor(...INK);
@@ -42,7 +59,7 @@ export async function buildPdf(spec: PdfSpec): Promise<Blob> {
 
   for (const b of spec.blocks) {
     if (b.heading) {
-      if (y > 700) { pdf.addPage(); y = M; }
+      if (y > LIMIT - 40) { pdf.addPage(); y = M; }
       pdf.setFont('helvetica', 'bold').setFontSize(12).setTextColor(...SLATE).text(b.heading, M, y);
       pdf.setTextColor(...INK);
       y += 8;
@@ -51,7 +68,7 @@ export async function buildPdf(spec: PdfSpec): Promise<Blob> {
       pdf.setFont('helvetica', 'normal').setFontSize(11);
       const lines = pdf.splitTextToSize(b.text, W - 2 * M);
       for (const line of lines) {
-        if (y > 720) { pdf.addPage(); y = M; }
+        if (y > LIMIT - 16) { pdf.addPage(); y = M + 4; }
         y += 16;
         pdf.text(line, M, y);
       }
@@ -61,7 +78,7 @@ export async function buildPdf(spec: PdfSpec): Promise<Blob> {
     const isKv = b.type === 'kv';
     autoTable(pdf, {
       startY: y + 4,
-      margin: { left: M, right: M },
+      margin: { left: M, right: M, top: M, bottom: FOOT + 8 },
       head: isKv ? undefined : [b.head],
       body: isKv ? b.rows : b.body.map((r) => r.map(String)),
       foot: !isKv && b.foot ? [b.foot.map(String)] : undefined,
@@ -75,7 +92,7 @@ export async function buildPdf(spec: PdfSpec): Promise<Blob> {
   }
 
   if (spec.signatureLines?.length) {
-    if (y > 640) { pdf.addPage(); y = M; }
+    if (y + 40 + spec.signatureLines.length * 56 > LIMIT) { pdf.addPage(); y = M; }
     y += 40;
     for (const s of spec.signatureLines) {
       pdf.setDrawColor(...INK).line(M, y, M + 220, y);
@@ -86,19 +103,24 @@ export async function buildPdf(spec: PdfSpec): Promise<Blob> {
 
   if (spec.doc) {
     const code = verificationCode(spec.doc);
-    const qr = await QR.toDataURL(verificationUrl(spec.doc), { margin: 0, width: 160 });
-    const fp = await keyFingerprint();
+    const qr = await QR.toDataURL(verificationUrl(spec.doc), { margin: 0, width: 200 });
     const pages = pdf.getNumberOfPages();
     for (let i = 1; i <= pages; i++) {
       pdf.setPage(i);
-      const H = pdf.internal.pageSize.getHeight();
-      pdf.setDrawColor(200, 196, 186).line(M, H - 78, W - M, H - 78);
-      pdf.setFont('helvetica', 'normal').setFontSize(8).setTextColor(90, 98, 112);
-      pdf.text(`Documento firmado digitalmente por StockPOS · ${fmtDateTime(spec.doc.createdAt)}`, M, H - 62);
-      pdf.text(`Código de verificación: ${code}   ·   Llave: ${fp}`, M, H - 50);
-      pdf.text(`SHA-256: ${spec.doc.hash}`, M, H - 38);
-      pdf.text(`Verifica en ${appUrl('verificar')}  ·  Página ${i} de ${pages}`, M, H - 26);
-      pdf.addImage(qr, 'PNG', W - M - 52, H - 72, 52, 52);
+      const top = H - FOOT + 10;
+      pdf.setDrawColor(200, 196, 186).line(M, top, W - M, top);
+      pdf.addImage(qr, 'PNG', M, top + 12, 60, 60);
+      const x = M + 76;
+      pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(90, 98, 112).text('Código de verificación', x, top + 26);
+      pdf.setFont('courier', 'bold').setFontSize(20).setTextColor(...INK).text(code, x, top + 50);
+      pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(90, 98, 112)
+        .text(`Verifica en ${appUrl('verificar')}  ·  Página ${i} de ${pages}`, x, top + 70);
+    }
+  } else {
+    const pages = pdf.getNumberOfPages();
+    for (let i = 1; i <= pages; i++) {
+      pdf.setPage(i);
+      pdf.setFont('helvetica', 'normal').setFontSize(9).setTextColor(90, 98, 112).text(`Página ${i} de ${pages}`, W - M, H - 28, { align: 'right' });
     }
   }
   return pdf.output('blob');
