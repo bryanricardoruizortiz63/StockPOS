@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { ArrowLeft, WifiOff } from 'lucide-react';
 import { fetchKioskCode, forgetThisDevice, type KioskDevice } from '../lib/kioskDevice';
 import { CloudError } from '../lib/cloud';
-import { fmtDate, fmtTime } from '../lib/util';
+import { fmtDate, fmtTime, setTimePrefs } from '../lib/util';
 
 /**
  * Reloj de ponche en la tableta autorizada. No necesita sesión: la tableta firma cada pedido
@@ -11,7 +11,9 @@ import { fmtDate, fmtTime } from '../lib/util';
  */
 export function ClockPage({ device, onExit, backLabel = 'Iniciar sesión' }: { device: KioskDevice; onExit: () => void; backLabel?: string }) {
   const [img, setImg] = useState('');
-  const [store, setStore] = useState({ name: device.storeName, color: device.color });
+  const [store, setStore] = useState<{ name: string; color: string; timezone?: string }>({ name: device.storeName, color: device.color, timezone: device.timezone });
+  // La tableta es de la tienda: usa la zona de la tienda y 12 horas.
+  setTimePrefs({ tz: store.timezone, hour12: true });
   const [now, setNow] = useState(Date.now());
   const [problem, setProblem] = useState<{ kind: 'offline' | 'revoked' | 'other'; text: string } | null>(null);
   const skew = useRef(0);

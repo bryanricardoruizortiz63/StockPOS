@@ -40,6 +40,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: '/tiendas', label: 'Tiendas', icon: I(StoreIcon), admin: true },
     { to: '/configuracion', label: 'Configuración', icon: I(Settings), admin: true },
     { to: '/salida', label: 'Correos enviados', icon: I(Mail), admin: true },
+    { to: '/preferencias', label: 'Preferencias', icon: I(Settings), employee: true },
     { to: '/verificar', label: 'Verificar documento', icon: I(ShieldCheck) },
   ] },
 ];

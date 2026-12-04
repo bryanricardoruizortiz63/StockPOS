@@ -3,7 +3,7 @@ import { CalendarDays } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { blockHours, occurrences, WEEKDAYS } from '../lib/schedules';
-import { addDays, clsx, dayKey, parseDay } from '../lib/util';
+import { addDays, clsx, dayKey, fmtClock, parseDay } from '../lib/util';
 import { Empty, PageHeader, Panel } from '../components/ui';
 
 export default function MySchedulePage() {
@@ -36,7 +36,7 @@ export default function MySchedulePage() {
                   </div>
                   <div className="flex-1">
                     {occ.length === 0 ? <p className="text-ink-3">Libre</p> : occ.map((o, i) => (
-                      <p key={i} className="num font-semibold">{o.start} – {o.end} <span className="font-normal text-ink-2">· {names.get(o.storeId) ?? ''} · {blockHours(o.start, o.end).toFixed(1)} h</span></p>
+                      <p key={i} className="num font-semibold">{fmtClock(o.start)} – {fmtClock(o.end)} <span className="font-normal text-ink-2">· {names.get(o.storeId) ?? ''} · {blockHours(o.start, o.end).toFixed(1)} h</span></p>
                     ))}
                   </div>
                   {d === today && <span className="text-sm font-bold text-facade-deep">Hoy</span>}

@@ -18,6 +18,7 @@ import { totpFactor } from '../lib/cloudAuth';
 import { devicePasskeys, saveDevicePasskeys } from '../lib/webauthn';
 import { Button, Field, Input, PasswordInput, PageHeader, Panel, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
+import { TimePrefsPanel } from '../components/TimePrefs';
 
 function Status({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
   return (
@@ -71,6 +72,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Configuración" />
+      <div className="mb-5"><TimePrefsPanel /></div>
       <Panel title="Seguridad de tu cuenta">
         <ul>
           <li className="flex flex-wrap items-center gap-3 border-b border-line/60 px-5 py-4">

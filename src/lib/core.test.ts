@@ -161,3 +161,30 @@ describe('documentos firmados', () => {
     expect((await verifyDocument(verificationCode(doc))).status).toBe('tampered');
   });
 });
+
+describe('zona horaria y formato de hora', async () => {
+  const u = await import('./util');
+  it('convierte hora de pared de la tienda a instante y de vuelta', () => {
+    expect(new Date(u.zonedToTs('2026-12-03T09:30', 'America/Puerto_Rico')).toISOString()).toBe('2026-12-03T13:30:00.000Z');
+    expect(new Date(u.zonedToTs('2026-12-03T09:30', 'America/New_York')).toISOString()).toBe('2026-12-03T14:30:00.000Z');
+    expect(new Date(u.zonedToTs('2026-07-03T09:30', 'America/New_York')).toISOString()).toBe('2026-07-03T13:30:00.000Z'); // horario de verano
+    expect(u.tsToZonedInput(Date.parse('2026-12-03T13:30:00Z'), 'America/Puerto_Rico')).toBe('2026-12-03T09:30');
+    expect(u.dayKey(Date.parse('2026-12-04T02:00:00Z'), 'America/Puerto_Rico')).toBe('2026-12-03');
+    expect(u.dayEnd('2026-12-03', 'America/Puerto_Rico') - u.dayStart('2026-12-03', 'America/Puerto_Rico')).toBe(864e5 - 1);
+  });
+  it('muestra la hora en 12 o 24 horas según la preferencia', () => {
+    u.setTimePrefs({ hour12: true });
+    expect(u.fmtClock('14:05')).toBe('2:05 p. m.');
+    expect(u.fmtClock('00:30')).toBe('12:30 a. m.');
+    expect(u.fmtClock('09:00', true)).toBe('9:00a');
+    u.setTimePrefs({ hour12: false });
+    expect(u.fmtClock('14:05')).toBe('14:05');
+    expect(u.fmtTime(Date.parse('2026-12-03T18:05:00Z'))).toMatch(/14:05/);
+    u.setTimePrefs({ hour12: true });
+    expect(u.fmtTime(Date.parse('2026-12-03T18:05:00Z'))).toMatch(/2:05/);
+  });
+  it('una zona inválida vuelve a Puerto Rico', () => {
+    u.setTimePrefs({ tz: 'Nada/Inventado' });
+    expect(u.activeTz()).toBe('America/Puerto_Rico');
+  });
+});

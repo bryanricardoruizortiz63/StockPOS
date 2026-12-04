@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Eye, EyeOff, Loader2, X } from 'lucide-react';
-import { clsx } from '../lib/util';
+import { clsx, uses12h } from '../lib/util';
 import { money, toCents } from '../lib/money';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -65,6 +65,49 @@ export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttribut
     </div>
   );
 });
+
+/**
+ * Hora "HH:mm" (o vacío) con listas en vez del reloj del navegador, para que siempre se vea
+ * en el formato que eligió el usuario (12 h con a. m./p. m., o 24 h). Minutos de 5 en 5.
+ */
+export function TimeInput({ value, onChange, label, className }: { value: string; onChange: (v: string) => void; label: string; className?: string }) {
+  const h12 = uses12h();
+  const [hs, ms] = value ? value.split(':') : ['', ''];
+  const h = hs === '' ? NaN : Number(hs);
+  const m = ms === '' ? NaN : Number(ms);
+  const pm = Number.isFinite(h) && h >= 12;
+  const emit = (hh: number, mm: number) => onChange(`${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+  const sel = 'h-11 appearance-none rounded-xl bg-white px-2 text-center text-base sm:text-[15px] ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-facade-deep num';
+  const minutes = Array.from({ length: 12 }, (_, i) => i * 5);
+  if (Number.isFinite(m) && !minutes.includes(m)) minutes.push(m);
+  return (
+    <div className={clsx('flex items-center gap-1', className)} role="group" aria-label={label}>
+      <select aria-label={`${label}: hora`} className={clsx(sel, 'w-16')} value={Number.isFinite(h) ? String(h12 ? (h % 12 || 12) : h) : ''}
+        onChange={(e) => {
+          if (e.target.value === '') return onChange('');
+          const v = Number(e.target.value);
+          // Primera vez en 12 h: 12 y 1–6 se toman como de la tarde (lo usual en un turno).
+          const afternoon = Number.isFinite(h) ? pm : v === 12 || v < 7;
+          emit(h12 ? (v % 12) + (afternoon ? 12 : 0) : v, Number.isFinite(m) ? m : 0);
+        }}>
+        <option value="">—</option>
+        {(h12 ? [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : Array.from({ length: 24 }, (_, i) => i)).map((v) => <option key={v} value={v}>{h12 ? v : String(v).padStart(2, '0')}</option>)}
+      </select>
+      <span className="text-ink-3">:</span>
+      <select aria-label={`${label}: minutos`} className={clsx(sel, 'w-16')} value={Number.isFinite(m) ? String(m) : ''} disabled={!Number.isFinite(h)}
+        onChange={(e) => emit(h, Number(e.target.value))}>
+        {!Number.isFinite(m) && <option value="">—</option>}
+        {minutes.sort((a, b) => a - b).map((v) => <option key={v} value={v}>{String(v).padStart(2, '0')}</option>)}
+      </select>
+      {h12 && (
+        <select aria-label={`${label}: a. m. o p. m.`} className={clsx(sel, 'w-[4.5rem]')} value={pm ? 'pm' : 'am'} disabled={!Number.isFinite(h)}
+          onChange={(e) => emit((h % 12) + (e.target.value === 'pm' ? 12 : 0), Number.isFinite(m) ? m : 0)}>
+          <option value="am">a. m.</option><option value="pm">p. m.</option>
+        </select>
+      )}
+    </div>
+  );
+}
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select className={clsx(inputCls, widthOf(className), 'appearance-none bg-[url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 fill=%27none%27 stroke=%27%234a5468%27 stroke-width=%272%27%3E%3Cpath d=%27m4 6 4 4 4-4%27/%3E%3C/svg%3E")] bg-[right_12px_center] bg-no-repeat pr-9', className)} {...rest}>{children}</select>;

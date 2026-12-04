@@ -10,13 +10,13 @@ import { applyCorrections } from '../lib/corrections';
 import { CorrectionRequests } from '../components/CorrectionRequests';
 import type { PunchType } from '../lib/types';
 import { pairPunches } from '../lib/payroll';
-import { addDays, dayKey, downloadBlob, fmtDateTime } from '../lib/util';
+import { addDays, dayEnd, dayKey, dayStart, downloadBlob, fmtDateTime, tsToZonedInput, zonedToTs } from '../lib/util';
 import { Badge, Banner, Button, Field, Input, PageHeader, Panel, Select, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
 import { CLOUD } from '../lib/config';
 
-const startTs = (d: string) => new Date(`${d}T00:00:00-04:00`).getTime();
-const endTs = (d: string) => new Date(`${d}T23:59:59.999-04:00`).getTime();
+const startTs = (d: string) => dayStart(d);
+const endTs = (d: string) => dayEnd(d);
 
 export default function PunchesPage() {
   const { store } = useActive();
@@ -118,12 +118,12 @@ function ManualPunch({ open, onClose, employees }: { open: boolean; onClose: () 
   const toast = useToast();
   const [emp, setEmp] = useState('');
   const [type, setType] = useState<PunchType>('in');
-  const [when, setWhen] = useState(() => new Date(Date.now() - 4 * 36e5).toISOString().slice(0, 16));
+  const [when, setWhen] = useState(() => tsToZonedInput(Date.now()));
   const [note, setNote] = useState('');
   async function save() {
     if (!emp || !note.trim()) return toast('Elige el empleado y explica la corrección.', 'bad');
     try {
-      await recordPunch({ storeId: store.id, employeeId: emp, method: 'manual', type, at: new Date(when + ':00-04:00').getTime(), note: CLOUD ? note.trim() : `${note.trim()} (por ${user.name})` });
+      await recordPunch({ storeId: store.id, employeeId: emp, method: 'manual', type, at: zonedToTs(when), note: CLOUD ? note.trim() : `${note.trim()} (por ${user.name})` });
       toast('Ponche manual registrado'); onClose(); setNote('');
     } catch (e) { toast(errMsg(e), 'bad'); }
   }
@@ -134,7 +134,7 @@ function ManualPunch({ open, onClose, employees }: { open: boolean; onClose: () 
         <Field label="Empleado" htmlFor="me"><Select id="me" value={emp} onChange={(e) => setEmp(e.target.value)}><option value="">Elegir…</option>{employees.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tipo" htmlFor="mt"><Select id="mt" value={type} onChange={(e) => setType(e.target.value as PunchType)}>{(Object.keys(PUNCH_LABEL) as PunchType[]).map((t) => <option key={t} value={t}>{PUNCH_LABEL[t]}</option>)}</Select></Field>
-          <Field label="Fecha y hora (PR)" htmlFor="mw"><Input id="mw" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+          <Field label="Fecha y hora" htmlFor="mw"><Input id="mw" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
         </div>
         <Field label="Razón" htmlFor="mn"><Input id="mn" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Olvidó ponchar la salida" /></Field>
       </div>

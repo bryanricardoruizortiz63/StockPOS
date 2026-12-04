@@ -5,14 +5,11 @@ import { db } from '../lib/db';
 import { CORRECTION_WINDOW_DAYS, canRequestCorrection, requestCorrection } from '../lib/corrections';
 import { PUNCH_LABEL } from '../lib/timeclock';
 import { punchMethodLabel } from '../lib/flows';
-import { fmtDateTime } from '../lib/util';
+import { fmtDateTime, tsToZonedInput, zonedToTs } from '../lib/util';
 import type { Punch, PunchCorrection } from '../lib/types';
 import { Badge, Button, Field, Input, Panel, Sheet, Textarea } from './ui';
 import { errMsg, useToast } from './toast';
 
-/** Hora local de PR en formato para <input type="datetime-local">. */
-const toLocalInput = (ts: number) => new Date(ts - 4 * 3600e3).toISOString().slice(0, 16);
-const fromLocalInput = (v: string) => new Date(`${v}:00-04:00`).getTime();
 
 /**
  * Ponches del empleado de los últimos 30 días. Puede pedir corregir la hora de cualquiera;
@@ -63,13 +60,13 @@ export function PunchHistory({ userId }: { userId: string }) {
 
 function CorrectionSheet({ punch, onClose }: { punch: Punch; onClose: () => void }) {
   const toast = useToast();
-  const [when, setWhen] = useState(toLocalInput(punch.at));
+  const [when, setWhen] = useState(tsToZonedInput(punch.at));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   async function send() {
     setBusy(true);
     try {
-      await requestCorrection(punch, fromLocalInput(when), reason);
+      await requestCorrection(punch, zonedToTs(when), reason);
       toast('Solicitud enviada al administrador');
       onClose();
     } catch (e) { toast(errMsg(e), 'bad'); } finally { setBusy(false); }
@@ -79,7 +76,7 @@ function CorrectionSheet({ punch, onClose }: { punch: Punch; onClose: () => void
       footer={<Button size="lg" className="w-full" busy={busy} onClick={send}>Pedir aprobación</Button>}>
       <p className="mb-5 text-ink-2">Ponchaste a las <b className="num text-ink">{fmtDateTime(punch.at)}</b>. Escribe la hora correcta. El ponche original se queda guardado; el cambio cuenta cuando el administrador lo apruebe.</p>
       <div className="flex flex-col gap-4">
-        <Field label="Hora correcta (hora de PR)" htmlFor="ct"><Input id="ct" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+        <Field label="Hora correcta" htmlFor="ct"><Input id="ct" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
         <Field label="Razón" htmlFor="cr" optional><Textarea id="cr" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej.: salí a las 3:30, pero ponché antes de cerrar la caja" /></Field>
       </div>
     </Sheet>

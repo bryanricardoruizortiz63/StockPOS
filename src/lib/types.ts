@@ -17,6 +17,8 @@ export interface Store {
   /** Solo en modo local; en la nube vive en storeSecrets (solo admin). */
   punchSecret?: string;
   geofence?: { lat: number; lng: number; radiusM: number };
+  /** Zona horaria IANA de la tienda (la fija el admin). Por defecto America/Puerto_Rico. */
+  timezone?: string;
   createdAt: number;
 }
 
@@ -41,7 +43,14 @@ export interface User {
   overtimeRate?: number; // centavos por hora; si falta → 1.5x
   healthPlan?: number; // centavos por periodo
   deductionIds: string[];
+  /** Preferencias personales que el propio usuario puede cambiar. */
+  prefs?: UserPrefs;
   createdAt: number;
+}
+
+export interface UserPrefs {
+  /** true = 12 horas (por defecto); false = 24 horas. */
+  hour12?: boolean;
 }
 
 export interface Passkey {

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Archive } from 'lucide-react';
 import { exportPunches } from '../lib/flows';
 import { markArchived, yearsPendingArchive } from '../lib/timeclock';
-import { downloadBlob } from '../lib/util';
+import { dayEnd, dayStart, downloadBlob } from '../lib/util';
 import { Banner, Button } from './ui';
 import { errMsg, useToast } from './toast';
 
@@ -17,8 +17,8 @@ export function ArchivePrompt() {
   async function archive() {
     setBusy(true);
     try {
-      const from = new Date(`${y}-01-01T00:00:00-04:00`).getTime();
-      const to = new Date(`${y}-12-31T23:59:59.999-04:00`).getTime();
+      const from = dayStart(`${y}-01-01`);
+      const to = dayEnd(`${y}-12-31`);
       const r = await exportPunches(from, to, `Archivo anual de ponches ${y}`, undefined, 'punch-archive');
       downloadBlob(r.pdf, `ponches-${y}.pdf`);
       downloadBlob(r.xlsx, `ponches-${y}.xlsx`);

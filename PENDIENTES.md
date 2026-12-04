@@ -1,5 +1,7 @@
 # Arreglos pendientes de StockPOS
 
+**Parte 2 hecha (4 dic 2026):** punto 8 (12/24 horas por usuario en Preferencias y zona horaria por tienda en Tiendas).
+
 **Parte 1 hecha (3 dic 2026):** puntos 1, 3, 4, 5, 6, 7, 9 y 17, más el logo de StockPOS en el encabezado de los PDF. El punto 2 ya no aplica (el proyecto volvió a la cuenta personal y el conector funciona).
 
 Lista para dividir y hacer por partes. Nada de esto está publicado todavía.

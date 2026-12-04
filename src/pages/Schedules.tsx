@@ -4,9 +4,9 @@ import { CalendarPlus, Copy } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { blockHours, occurrences, WEEKDAYS, WEEKDAYS_SHORT, weeklyScheduledHours } from '../lib/schedules';
-import { addDays, clsx, dayKey, parseDay, startOfWeek, uid } from '../lib/util';
+import { addDays, clsx, dayKey, fmtClock, parseDay, startOfWeek, uid } from '../lib/util';
 import type { Schedule, ScheduleBlock } from '../lib/types';
-import { Button, Checkbox, Field, Input, PageHeader, Panel, Segmented, Select, Sheet } from '../components/ui';
+import { Button, Checkbox, Field, Input, PageHeader, Panel, Segmented, Select, Sheet, TimeInput } from '../components/ui';
 import { useToast } from '../components/toast';
 
 export default function SchedulesPage() {
@@ -50,7 +50,7 @@ export default function SchedulesPage() {
                       <p className="text-xs text-ink-2">{s ? (s.kind === 'fixed' ? 'Fijo' : `Rota cada ${s.cycleWeeks} sem.`) : 'Sin horario'}</p></td>
                     {days.map((d) => {
                       const o = occ.filter((x) => x.day === d);
-                      return <td key={d} className="px-1.5 py-2 text-center">{o.length ? o.map((x, i) => <span key={i} className="num block rounded-lg bg-facade-wash px-1 py-1 text-xs font-semibold text-facade-deep">{x.start}–{x.end}</span>) : <span className="text-xs text-ink-3">—</span>}</td>;
+                      return <td key={d} className="px-1.5 py-2 text-center">{o.length ? o.map((x, i) => <span key={i} className="num block rounded-lg bg-facade-wash px-1 py-1 text-xs font-semibold text-facade-deep">{fmtClock(x.start, true)}–{fmtClock(x.end, true)}</span>) : <span className="text-xs text-ink-3">—</span>}</td>;
                     })}
                     <td className={clsx('num px-3 py-2 text-right font-semibold', h > e.weeklyHours && 'text-warn')}>{h.toFixed(1)}<span className="block text-xs font-normal text-ink-3">de {e.weeklyHours}</span></td>
                   </tr>
@@ -130,9 +130,9 @@ function ScheduleEditor({ initial, emps, scheds, onClose }: { initial: string[];
           return (
             <div key={d} className="flex flex-wrap items-center gap-3 border-b border-line/60 px-4 py-2.5 last:border-0">
               <span className="w-24 font-semibold">{name}</span>
-              <Input aria-label={`${name} entrada`} type="time" value={v?.start ?? ''} onChange={(e) => set(tab, d, 'start', e.target.value)} className="num w-32" />
+              <TimeInput label={`${name} entrada`} value={v?.start ?? ''} onChange={(x) => set(tab, d, 'start', x)} />
               <span className="text-ink-3">a</span>
-              <Input aria-label={`${name} salida`} type="time" value={v?.end ?? ''} onChange={(e) => set(tab, d, 'end', e.target.value)} className="num w-32" />
+              <TimeInput label={`${name} salida`} value={v?.end ?? ''} onChange={(x) => set(tab, d, 'end', x)} />
               {v?.start && v?.end ? <span className="num text-sm text-ink-2">{blockHours(v.start, v.end).toFixed(1)} h</span> : <span className="text-sm text-ink-3">Libre</span>}
               {v?.start && <button className="ml-auto text-sm font-semibold text-ink-2 hover:text-ink" onClick={() => setGrid((g) => { const n = { ...g }; delete n[`${tab}-${d}`]; return n; })}>Quitar</button>}
             </div>
