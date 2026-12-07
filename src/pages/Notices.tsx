@@ -20,7 +20,7 @@ export default function NoticesPage() {
       <Panel>
         {list.length === 0 ? <Empty icon={<Bell className="size-7" />} title="Sin avisos">Aquí verás cierres de turno, inventario bajo y solicitudes.</Empty> : (
           <ul>{list.map((n) => {
-            const body = (<><p className="font-semibold">{n.title}</p><p className="text-ink-2">{n.body}</p><p className="mt-0.5 text-sm text-ink-3">{fmtDateTime(n.createdAt)}</p></>);
+            const body = (<><p className="font-semibold">{n.title}</p><p className="whitespace-pre-line text-ink-2">{n.body}</p><p className="mt-0.5 text-sm text-ink-3">{fmtDateTime(n.createdAt)}</p></>);
             return (
               <li key={n.id} className={clsx('border-b border-line/60 last:border-0', !n.read && 'bg-facade-wash/60')}>
                 {n.link ? <Link to={n.link} className="block px-5 py-3.5 hover:bg-cal">{body}</Link> : <div className="px-5 py-3.5">{body}</div>}

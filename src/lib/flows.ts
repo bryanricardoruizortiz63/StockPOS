@@ -106,12 +106,13 @@ export async function closeShift(shift: Shift, store: Store, countedCash: number
 
 // ---------------- Nómina ----------------
 
-export function payStubBlocks(stub: Pick<PayStub, 'periodStart' | 'periodEnd' | 'regularHours' | 'overtimeHours' | 'hourlyRate' | 'overtimeRate' | 'regularPay' | 'overtimePay' | 'bonuses' | 'gross' | 'deductions' | 'net'>, emp: User): Block[] {
+export function payStubBlocks(stub: Pick<PayStub, 'periodStart' | 'periodEnd' | 'regularHours' | 'overtimeHours' | 'hourlyRate' | 'overtimeRate' | 'regularPay' | 'overtimePay' | 'bonuses' | 'leave' | 'gross' | 'deductions' | 'net'>, emp: User): Block[] {
   return [
     { type: 'kv', heading: 'Empleado', rows: [['Nombre', emp.name], ['Puesto', emp.position ?? '—'], ['Periodo', `${fmtDate(stub.periodStart)} – ${fmtDate(stub.periodEnd)}`]] },
     { type: 'table', heading: 'Ingresos', head: ['Concepto', 'Horas', 'Tarifa', 'Monto'], body: [
       ['Horas regulares', stub.regularHours.toFixed(2), money(stub.hourlyRate), money(stub.regularPay)],
       ['Horas extra', stub.overtimeHours.toFixed(2), money(stub.overtimeRate), money(stub.overtimePay)],
+      ...(stub.leave ?? []).map((l) => [l.label, l.hours.toFixed(2), money(stub.hourlyRate), money(l.amount)]),
       ...stub.bonuses.map((b) => [b.label, '', '', money(b.amount)]),
     ], foot: ['Bruto', '', '', money(stub.gross)] },
     { type: 'table', heading: 'Deducciones', head: ['Concepto', 'Monto'], body: stub.deductions.length ? stub.deductions.map((d) => [d.label, money(d.amount)]) : [['Sin deducciones', money(0)]],

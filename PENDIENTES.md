@@ -1,5 +1,7 @@
 # Arreglos pendientes de StockPOS
 
+**Parte 3 hecha (7 dic 2026):** puntos 10, 11 y 12 (tiempo libre, feriados y cierres, horarios en borrador y avisos al empleado). La foto de la excusa se guarda comprimida dentro de la solicitud (solo la ven el empleado y el admin), no en un bucket aparte. También se arregló un error de sincronización: los avisos que un empleado le manda al admin (por ejemplo, la corrección de ponche) no subían al servidor.
+
 **Parte 2 hecha (4 dic 2026):** punto 8 (12/24 horas por usuario en Preferencias y zona horaria por tienda en Tiendas).
 
 **Parte 1 hecha (3 dic 2026):** puntos 1, 3, 4, 5, 6, 7, 9 y 17, más el logo de StockPOS en el encabezado de los PDF. El punto 2 ya no aplica (el proyecto volvió a la cuenta personal y el conector funciona).

@@ -46,6 +46,8 @@ export const SPECS: Spec[] = [
   { local: 'outbox', remote: 'outbox', key: 'id', cols: () => ({}), push: true, strip: ['attachment'] },
   { local: 'kioskDevices', remote: 'kiosk_devices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy), kind: 'kiosk' }), push: true },
   { local: 'punchCorrections', remote: 'punch_corrections', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.status) }), push: true },
+  { local: 'timeOff', remote: 'time_off', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.status) }), push: true },
+  { local: 'closures', remote: 'closures', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy), kind: s(r.kind) }), push: true },
   { local: 'notices', remote: 'notices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.userId), kind: s(r.forRole) }), push: true },
 ];
 
@@ -101,8 +103,16 @@ async function pushTable(sp: Spec) {
   const inserts = remote.filter((r) => !have.has(r.id));
   const failed = new Set<string>();
   if (inserts.length) {
-    const { error } = await supabase.from(sp.remote).upsert(inserts, { onConflict: 'id', ignoreDuplicates: true });
-    if (error) inserts.forEach((r) => failed.add(r.id)), console.warn(`sync ${sp.remote} insert`, error.message);
+    // Insert normal (no upsert): un upsert exige poder leer la fila, y el empleado no puede leer
+    // algunas que sí puede crear (por ejemplo, avisos para el administrador).
+    const { error } = await supabase.from(sp.remote).insert(inserts);
+    if (error) {
+      // Una a una; "ya existe" (23505) cuenta como subida.
+      for (const r of inserts) {
+        const { error: e1 } = await supabase.from(sp.remote).insert(r);
+        if (e1 && e1.code !== '23505') failed.add(r.id), console.warn(`sync ${sp.remote} insert`, e1.message);
+      }
+    }
   }
   for (const r of remote.filter((x) => have.has(x.id))) {
     const { error } = await supabase.from(sp.remote).update({ data: r.data, store_id: r.store_id, user_id: r.user_id, kind: r.kind }).eq('id', r.id);

@@ -188,3 +188,52 @@ describe('zona horaria y formato de hora', async () => {
     expect(u.activeTz()).toBe('America/Puerto_Rico');
   });
 });
+
+describe('tiempo libre, feriados y horarios', () => {
+  it('feriados de PR con fechas que se mueven', async () => {
+    const { prHolidays } = await import('./timeoff');
+    const h = Object.fromEntries(prHolidays(2026).map((x) => [x.name, x.day]));
+    expect(h['Viernes Santo']).toBe('2026-04-03');
+    expect(h['Día del Trabajo']).toBe('2026-09-07');
+    expect(h['Día de Acción de Gracias']).toBe('2026-11-26');
+    expect(h['Día de la Recordación']).toBe('2026-05-25');
+  });
+
+  it('el aviso de cambio de horario dice qué día cambió', async () => {
+    const { scheduleChanges } = await import('./timeoff');
+    const { setTimePrefs } = await import('./util');
+    setTimePrefs({ hour12: true });
+    const base: Schedule = { id: 's', employeeId: 'e', storeId: 'x', kind: 'fixed', cycleWeeks: 1, startDate: '2026-11-29', blocks: [{ week: 0, weekday: 2, start: '09:00', end: '17:00' }], updatedAt: 0 };
+    const after: Schedule = { ...base, blocks: [{ week: 0, weekday: 2, start: '13:00', end: '21:00' }] };
+    const ch = scheduleChanges(base, after, '2026-12-06');
+    expect(ch).toHaveLength(3); // tres martes en 3 semanas
+    expect(ch[0]).toContain('9:00 a. m.–5:00 p. m. → 1:00 p. m.–9:00 p. m.');
+  });
+
+  it('la nómina paga el feriado y la licencia aprobada como líneas aparte', async () => {
+    const { store, admin } = await setup();
+    const { db } = await import('./db');
+    const { setActor } = await import('./actor');
+    const { saveClosure, requestTimeOff, decideTimeOff } = await import('./timeoff');
+    const { draftPayStub } = await import('./payroll');
+    const emp: User = { ...admin, id: 'emp1', email: 'emp@x.pr', role: 'employee', hourlyRate: 1000, deductionIds: [] };
+    await db.users.add(emp);
+    await db.schedules.add({ id: 'sc', employeeId: 'emp1', storeId: store.id, kind: 'fixed', cycleWeeks: 1, startDate: '2026-11-29', blocks: [1, 2, 3, 4, 5].map((d) => ({ week: 0, weekday: d, start: '09:00', end: '17:00' })), updatedAt: 0 });
+    setActor(admin.id);
+    await saveClosure({ name: 'Cierre', from: '2026-12-08', to: '2026-12-08', kind: 'closed', storeId: store.id, paid: true });
+    setActor('emp1');
+    const t = await requestTimeOff({ storeId: store.id, from: '2026-12-10', to: '2026-12-10', allDay: true, reason: 'sick' }, '2026-12-04');
+    setActor(admin.id);
+    await expect(decideTimeOff(t.id, true, { paid: true })).rejects.toThrow('horas');
+    await decideTimeOff(t.id, true, { paid: true, paidHours: 4 });
+    await expect(decideTimeOff(t.id, false)).rejects.toThrow('decidida');
+    const d = await draftPayStub(emp, store.id, '2026-12-06', '2026-12-12');
+    expect(d.leave).toEqual([
+      { label: expect.stringContaining('Feriado: Cierre'), hours: 8, amount: 8000 },
+      { label: expect.stringContaining('Licencia por enfermedad'), hours: 4, amount: 4000 },
+    ]);
+    expect(d.gross).toBe(12000);
+    const notices = await db.notices.where('userId').equals('emp1').toArray();
+    expect(notices.map((n) => n.title)).toEqual(expect.arrayContaining(['Tienda cerrada: Cierre', 'Tiempo libre aprobado']));
+  });
+});

@@ -171,6 +171,51 @@ export interface Schedule {
   startDate: string; // YYYY-MM-DD, inicio del ciclo
   blocks: ScheduleBlock[];
   updatedAt: number;
+  /** false = borrador: el empleado todavía no lo ve. Sin valor = publicado (horarios viejos). */
+  published?: boolean;
+  publishedAt?: number;
+}
+
+export type TimeOffReason = 'appointment' | 'personal' | 'sick' | 'other';
+
+/** Solicitud de tiempo libre del empleado (día completo o unas horas, uno o varios días). */
+export interface TimeOff {
+  id: string;
+  employeeId: string;
+  storeId: string;
+  from: string; // YYYY-MM-DD
+  to: string; // YYYY-MM-DD (igual a `from` si es un solo día)
+  allDay: boolean;
+  startTime?: string; // HH:mm si no es día completo
+  endTime?: string;
+  reason: TimeOffReason;
+  note?: string;
+  /** Foto de la excusa médica (JPEG en data URL), opcional y solo para enfermedad. */
+  photo?: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  createdAt: number;
+  decidedAt?: number;
+  decidedBy?: string;
+  decisionNote?: string;
+  /** El admin decide al aprobar si se paga y cuántas horas. */
+  paid?: boolean;
+  paidHours?: number;
+}
+
+/** Día festivo o cierre que fija el admin: no hay trabajo esos días. */
+export interface Closure {
+  id: string;
+  /** Tienda; sin valor = todas las tiendas. */
+  storeId?: string;
+  from: string;
+  to: string;
+  name: string;
+  kind: 'holiday' | 'closed';
+  /** El admin decide si se paga. paidHours vacío = las horas del turno de cada empleado ese día. */
+  paid: boolean;
+  paidHours?: number;
+  createdAt: number;
+  createdBy?: string;
 }
 
 export interface DeductionType {
@@ -205,6 +250,8 @@ export interface PayStub {
   regularPay: number;
   overtimePay: number;
   bonuses: PayStubLine[];
+  /** Feriados y ausencias aprobadas que se pagan. */
+  leave?: (PayStubLine & { hours: number })[];
   gross: number;
   deductions: PayStubLine[];
   net: number;

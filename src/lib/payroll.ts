@@ -1,6 +1,7 @@
 import { db, getSetting, setSetting } from './db';
 import { DEFAULT_TZ, activeTz, dayEnd, dayKey, dayStart, startOfWeek, uid } from './util';
 import { applyCorrections } from './corrections';
+import { leaveLines } from './timeoff';
 import type { Bonus, DeductionType, PayStub, PayStubLine, Punch, User } from './types';
 
 export interface PayrollRules {
@@ -116,7 +117,8 @@ export async function draftPayStub(user: User, storeId: string, periodStart: str
   const bonuses: Bonus[] = (await db.bonuses.where('employeeId').equals(user.id).toArray())
     .filter((b) => !b.payStubId && b.date >= periodStart && b.date <= periodEnd);
   const bonusLines = bonuses.map((b) => ({ label: b.description || 'Bono', amount: b.amount }));
-  const gross = regularPay + overtimePay + bonusLines.reduce((s, b) => s + b.amount, 0);
+  const leave = await leaveLines(user.id, storeId, periodStart, periodEnd, user.hourlyRate);
+  const gross = regularPay + overtimePay + leave.reduce((s, l) => s + l.amount, 0) + bonusLines.reduce((s, b) => s + b.amount, 0);
   const order = BUILTIN_DEDUCTIONS.map((d) => d.id);
   const rank = (id: string) => (order.indexOf(id) + 1 || order.length + 1);
   const types = (await db.deductions.toArray()).sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
@@ -125,7 +127,7 @@ export async function draftPayStub(user: User, storeId: string, periodStart: str
   return {
     employeeId: user.id, storeId, periodStart, periodEnd, regularHours, overtimeHours,
     hourlyRate: user.hourlyRate, overtimeRate: otRate, regularPay, overtimePay,
-    bonuses: bonusLines, gross, deductions, net, bonusIds: bonuses.map((b) => b.id), openPunches: open.length,
+    bonuses: bonusLines, leave, gross, deductions, net, bonusIds: bonuses.map((b) => b.id), openPunches: open.length,
   };
 }
 
