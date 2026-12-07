@@ -1,6 +1,6 @@
 import { supabase, callFn, CloudError } from './cloud';
 import { db, FROM_SERVER, resetLocalDb } from './db';
-import { clearSyncMarks, stopSync, syncNow } from './sync';
+import { clearSyncMarks, pendingChanges, stopSync, pushPending } from './sync';
 import { dayKey } from './util';
 import type { User } from './types';
 
@@ -38,12 +38,22 @@ export async function cloudSignIn(email: string, password: string): Promise<User
 }
 
 /** Cierra sesión: sube lo pendiente y borra los datos locales del dispositivo. */
-export async function cloudSignOut() {
-  try { await syncNow(); } catch { /* sin internet: lo pendiente se pierde solo si se borra */ }
+/**
+ * Cierra la sesión y borra los datos de este equipo. Antes intenta subir lo pendiente; si algo
+ * queda sin subir, NO cierra y devuelve cuántos cambios faltan (a menos que `discard` sea true).
+ */
+export async function cloudSignOut(discard = false): Promise<number> {
+  if (!discard) {
+    // Sin internet no se intenta subir (tardaría en fallar): se avisa enseguida.
+    if (navigator.onLine) try { await pushPending(); } catch { /* sin internet */ }
+    const left = await pendingChanges().catch(() => 0);
+    if (left > 0) return left;
+  }
   stopSync();
   await supabase.auth.signOut({ scope: 'local' });
   await resetLocalDb();
   clearSyncMarks();
+  return 0;
 }
 
 export async function currentAal(): Promise<'aal1' | 'aal2' | null> {

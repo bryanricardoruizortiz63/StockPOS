@@ -10,6 +10,7 @@ import { cloudSignOut, currentAal, loadProfile, mfaDoneToday } from './cloudAuth
 import { startSync, syncNow } from './sync';
 import { DEFAULT_TZ, setTimePrefs } from './util';
 import { setErrorContext } from './errorlog';
+import { PendingSignOut } from '../components/PendingSignOut';
 
 interface SessionValue {
   ready: boolean;
@@ -93,15 +94,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setErrorContext({ storeId: store?.id });
   }, [store]);
 
-  const signOut = useCallback(async () => {
-    if (CLOUD) await cloudSignOut();
+  // Cerrar sesión borra los datos del equipo: si queda algo sin subir, se avisa en vez de salir.
+  const [blocked, setBlocked] = useState(0);
+  const finishSignOut = useCallback(async (discard: boolean) => {
+    if (CLOUD) {
+      const left = await cloudSignOut(discard);
+      if (left > 0) { setBlocked(left); return; }
+    }
+    setBlocked(0);
     setSess({});
     writeSession({});
   }, []);
+  const signOut = useCallback(() => finishSignOut(false), [finishSignOut]);
 
+  // Usuario desactivado: el servidor ya no le acepta cambios, así que se sale de todos modos.
   useEffect(() => {
-    if (user && user.active === false) void signOut();
-  }, [user, signOut]);
+    if (user && user.active === false) void finishSignOut(true);
+  }, [user, finishSignOut]);
+
+  // Pedir al navegador que no borre los datos guardados (ventas sin internet) para liberar espacio.
+  useEffect(() => {
+    if (user) void navigator.storage?.persist?.().catch(() => false);
+  }, [user]);
 
   const signIn = useCallback((u: User) => {
     const v = { userId: u.id, storeId: u.storeIds[0] };
@@ -122,7 +136,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     ready, user: user ?? undefined, store, stores, mfaPending, isAdmin: user?.role === 'admin', license,
     signIn, signOut, switchStore, refreshMfa,
   };
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      {blocked > 0 && (
+        <PendingSignOut count={blocked} onClose={() => setBlocked(0)}
+          onRetry={() => finishSignOut(false)} onDiscard={() => finishSignOut(true)} />
+      )}
+    </Ctx.Provider>
+  );
 }
 
 export function useSession() {
