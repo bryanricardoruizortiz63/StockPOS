@@ -5,9 +5,12 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // En GitHub Pages la app vive en /StockPOS/; el workflow define BASE_PATH.
 const base = process.env.BASE_PATH ?? '/';
+// Versión para el registro de errores: commit corto y fecha de la publicación.
+const version = `${(process.env.GITHUB_SHA ?? 'local').slice(0, 7)}-${new Date().toISOString().slice(0, 10)}`;
 
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
     tailwindcss(),
