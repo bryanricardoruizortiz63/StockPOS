@@ -34,8 +34,10 @@ const CertificationsPage = lazy(() => import('./pages/Certifications'));
 const ReportsPage = lazy(() => import('./pages/Reports'));
 const StoresPage = lazy(() => import('./pages/Stores'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
+const PreferencesPage = lazy(() => import('./pages/Preferences'));
 const OutboxPage = lazy(() => import('./pages/Outbox'));
 const NoticesPage = lazy(() => import('./pages/Notices'));
+const CustomersPage = lazy(() => import('./pages/Customers'));
 
 const Spinner = () => <div className="grid min-h-[50dvh] place-items-center text-ink-3"><Loader2 className="size-6 animate-spin" aria-label="Cargando" /></div>;
 
@@ -98,8 +100,10 @@ export function App() {
           <Route path="documentos" element={<DocumentsPage />} />
           <Route path="certificaciones" element={A(<CertificationsPage />)} />
           <Route path="reportes" element={A(<ReportsPage />)} />
+          <Route path="clientes" element={A(<CustomersPage />)} />
           <Route path="tiendas" element={A(<StoresPage />)} />
           <Route path="configuracion" element={A(<SettingsPage />)} />
+          <Route path="preferencias" element={<PreferencesPage />} />
           <Route path="salida" element={A(<OutboxPage />)} />
           <Route path="avisos" element={<NoticesPage />} />
           <Route path="verificar" element={<VerifyPage />} />

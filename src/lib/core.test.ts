@@ -118,6 +118,31 @@ describe('nómina', () => {
   });
 });
 
+describe('correcciones de ponche', () => {
+  it('solo el dueño, hasta 30 días, y la nómina usa la hora aprobada', async () => {
+    const { store, admin } = await setup();
+    const { db } = await import('./db');
+    const { setActor } = await import('./actor');
+    const { requestCorrection, decideCorrection, applyCorrections } = await import('./corrections');
+    setActor(admin.id);
+    const inP = await recordPunch({ storeId: store.id, employeeId: admin.id, method: 'kiosk', type: 'in', at: Date.parse('2026-03-02T08:00:00-04:00') });
+    const outP = await recordPunch({ storeId: store.id, employeeId: admin.id, method: 'kiosk', type: 'out', at: Date.parse('2026-03-02T15:00:00-04:00') });
+    const now = Date.parse('2026-03-10T12:00:00-04:00');
+    const c = await requestCorrection(outP, Date.parse('2026-03-02T15:30:00-04:00'), 'Olvidé ponchar', now);
+    await expect(requestCorrection(outP, Date.parse('2026-03-02T15:45:00-04:00'), '', now)).rejects.toThrow(/pendiente/);
+    await expect(requestCorrection(inP, Date.parse('2026-03-02T08:30:00-04:00'), '', Date.parse('2026-04-15T12:00:00-04:00'))).rejects.toThrow(/30 días/);
+    setActor('otro');
+    await expect(requestCorrection(inP, Date.parse('2026-03-02T08:30:00-04:00'), '', now)).rejects.toThrow(/propios/);
+    setActor(admin.id);
+    const hours = () => db.punchCorrections.toArray().then((cs) => computeHours(pairPunches(applyCorrections([inP, outP], cs)).intervals, DEFAULT_RULES).regularHours);
+    expect(await hours()).toBe(7);
+    await decideCorrection(c.id, true);
+    expect(await hours()).toBe(7.5);
+    expect((await db.punches.get(outP.id))!.at).toBe(outP.at); // el ponche original no cambia
+    await expect(decideCorrection(c.id, false)).rejects.toThrow(/decidida/);
+  });
+});
+
 describe('horarios rotativos', () => {
   it('alterna semanas en un ciclo de 2', () => {
     const s: Schedule = { id: 's', employeeId: 'e', storeId: 'x', kind: 'rotation', cycleWeeks: 2, startDate: '2026-03-01', updatedAt: 0,
@@ -134,5 +159,130 @@ describe('documentos firmados', () => {
     const { db } = await import('./db');
     await db.docs.update(doc.id, { payload: { net: 999999 } });
     expect((await verifyDocument(verificationCode(doc))).status).toBe('tampered');
+  });
+});
+
+describe('zona horaria y formato de hora', async () => {
+  const u = await import('./util');
+  it('convierte hora de pared de la tienda a instante y de vuelta', () => {
+    expect(new Date(u.zonedToTs('2026-12-03T09:30', 'America/Puerto_Rico')).toISOString()).toBe('2026-12-03T13:30:00.000Z');
+    expect(new Date(u.zonedToTs('2026-12-03T09:30', 'America/New_York')).toISOString()).toBe('2026-12-03T14:30:00.000Z');
+    expect(new Date(u.zonedToTs('2026-07-03T09:30', 'America/New_York')).toISOString()).toBe('2026-07-03T13:30:00.000Z'); // horario de verano
+    expect(u.tsToZonedInput(Date.parse('2026-12-03T13:30:00Z'), 'America/Puerto_Rico')).toBe('2026-12-03T09:30');
+    expect(u.dayKey(Date.parse('2026-12-04T02:00:00Z'), 'America/Puerto_Rico')).toBe('2026-12-03');
+    expect(u.dayEnd('2026-12-03', 'America/Puerto_Rico') - u.dayStart('2026-12-03', 'America/Puerto_Rico')).toBe(864e5 - 1);
+  });
+  it('muestra la hora en 12 o 24 horas según la preferencia', () => {
+    u.setTimePrefs({ hour12: true });
+    expect(u.fmtClock('14:05')).toBe('2:05 p. m.');
+    expect(u.fmtClock('00:30')).toBe('12:30 a. m.');
+    expect(u.fmtClock('09:00', true)).toBe('9:00a');
+    u.setTimePrefs({ hour12: false });
+    expect(u.fmtClock('14:05')).toBe('14:05');
+    expect(u.fmtTime(Date.parse('2026-12-03T18:05:00Z'))).toMatch(/14:05/);
+    u.setTimePrefs({ hour12: true });
+    expect(u.fmtTime(Date.parse('2026-12-03T18:05:00Z'))).toMatch(/2:05/);
+  });
+  it('una zona inválida vuelve a Puerto Rico', () => {
+    u.setTimePrefs({ tz: 'Nada/Inventado' });
+    expect(u.activeTz()).toBe('America/Puerto_Rico');
+  });
+});
+
+describe('tiempo libre, feriados y horarios', () => {
+  it('feriados de PR con fechas que se mueven', async () => {
+    const { prHolidays } = await import('./timeoff');
+    const h = Object.fromEntries(prHolidays(2026).map((x) => [x.name, x.day]));
+    expect(h['Viernes Santo']).toBe('2026-04-03');
+    expect(h['Día del Trabajo']).toBe('2026-09-07');
+    expect(h['Día de Acción de Gracias']).toBe('2026-11-26');
+    expect(h['Día de la Recordación']).toBe('2026-05-25');
+  });
+
+  it('el aviso de cambio de horario dice qué día cambió', async () => {
+    const { scheduleChanges } = await import('./timeoff');
+    const { setTimePrefs } = await import('./util');
+    setTimePrefs({ hour12: true });
+    const base: Schedule = { id: 's', employeeId: 'e', storeId: 'x', kind: 'fixed', cycleWeeks: 1, startDate: '2026-11-29', blocks: [{ week: 0, weekday: 2, start: '09:00', end: '17:00' }], updatedAt: 0 };
+    const after: Schedule = { ...base, blocks: [{ week: 0, weekday: 2, start: '13:00', end: '21:00' }] };
+    const ch = scheduleChanges(base, after, '2026-12-06');
+    expect(ch).toHaveLength(3); // tres martes en 3 semanas
+    expect(ch[0]).toContain('9:00 a. m.–5:00 p. m. → 1:00 p. m.–9:00 p. m.');
+  });
+
+  it('la nómina paga el feriado y la licencia aprobada como líneas aparte', async () => {
+    const { store, admin } = await setup();
+    const { db } = await import('./db');
+    const { setActor } = await import('./actor');
+    const { saveClosure, requestTimeOff, decideTimeOff } = await import('./timeoff');
+    const { draftPayStub } = await import('./payroll');
+    const emp: User = { ...admin, id: 'emp1', email: 'emp@x.pr', role: 'employee', hourlyRate: 1000, deductionIds: [] };
+    await db.users.add(emp);
+    await db.schedules.add({ id: 'sc', employeeId: 'emp1', storeId: store.id, kind: 'fixed', cycleWeeks: 1, startDate: '2026-11-29', blocks: [1, 2, 3, 4, 5].map((d) => ({ week: 0, weekday: d, start: '09:00', end: '17:00' })), updatedAt: 0 });
+    setActor(admin.id);
+    await saveClosure({ name: 'Cierre', from: '2026-12-08', to: '2026-12-08', kind: 'closed', storeId: store.id, paid: true });
+    setActor('emp1');
+    const t = await requestTimeOff({ storeId: store.id, from: '2026-12-10', to: '2026-12-10', allDay: true, reason: 'sick' }, '2026-12-04');
+    setActor(admin.id);
+    await expect(decideTimeOff(t.id, true, { paid: true })).rejects.toThrow('horas');
+    await decideTimeOff(t.id, true, { paid: true, paidHours: 4 });
+    await expect(decideTimeOff(t.id, false)).rejects.toThrow('decidida');
+    const d = await draftPayStub(emp, store.id, '2026-12-06', '2026-12-12');
+    expect(d.leave).toEqual([
+      { label: expect.stringContaining('Feriado: Cierre'), hours: 8, amount: 8000 },
+      { label: expect.stringContaining('Licencia por enfermedad'), hours: 4, amount: 4000 },
+    ]);
+    expect(d.gross).toBe(12000);
+    const notices = await db.notices.where('userId').equals('emp1').toArray();
+    expect(notices.map((n) => n.title)).toEqual(expect.arrayContaining(['Tienda cerrada: Cierre', 'Tiempo libre aprobado']));
+  });
+
+  it('clientes: teléfono, registro en la venta, visitas y contactos', async () => {
+    const { store, admin, p } = await setup();
+    const { normPhone, findCustomer, registerCustomer, statsByPhone, toVcf, canPromo } = await import('./customers');
+    const { db } = await import('./db');
+    expect(normPhone('(787) 555-1234')).toBe('7875551234');
+    expect(normPhone('+1 787 555 1234')).toBe('7875551234');
+    expect(normPhone('555-1234')).toBeNull();
+    expect(await findCustomer(store.id, '787-555-1234')).toBeNull();
+    const c = await registerCustomer({ storeId: store.id, storeName: store.name, phone: '787 555 1234', firstName: ' Luis ', lastName: 'Ortiz', promoOptIn: true, by: admin.id });
+    expect(c.firstName).toBe('Luis');
+    expect((await findCustomer(store.id, '7875551234'))?.id).toBe(c.id);
+    const row = (await db.customers.get(c.id))!;
+    expect(row.optInText).toContain('BAJA');
+    for (const k of ['k1', 'k2']) {
+      await commitSale({ idempotencyKey: k, store, shiftId: 's', employeeId: admin.id, items: [{ productId: p.id, description: 'Café', barcode: '123', qty: 1, unitPrice: 1000 }], method: 'cash', tendered: 2000, customer: { id: c.id, phone: c.phone } });
+    }
+    const st = statsByPhone(await db.sales.toArray()).get('7875551234');
+    expect(st?.visits).toBe(2);
+    expect(st?.total).toBe(2230);
+    expect(toVcf([row], 'Colmado')).toContain('TEL;TYPE=CELL:+17875551234');
+    expect(canPromo({ ...row, doNotContact: true })).toBe(false);
+  });
+
+  it('talonario: correo formal sin montos, firma del admin y PDF protegido con el PIN', async () => {
+    const { store, admin } = await setup();
+    const { db } = await import('./db');
+    const { setActor } = await import('./actor');
+    const { issuePayroll } = await import('./flows');
+    const { draftPayStub } = await import('./payroll');
+    const emp: User = { ...admin, id: 'emp2', name: 'Juan Pérez', email: 'juan@x.pr', role: 'employee', hourlyRate: 1000, deductionIds: [] };
+    await db.users.add(emp);
+    await db.signatures.put({ id: admin.id, userId: admin.id, image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', name: admin.name, title: 'Dueña', updatedAt: 0 });
+    setActor(admin.id);
+    const d = await draftPayStub(emp, store.id, '2026-12-06', '2026-12-12');
+    await issuePayroll([d], store, admin);
+    const mail = (await db.outbox.toArray()).find((m) => m.to === 'juan@x.pr')!;
+    expect(mail.body).toContain('Estimado(a) Juan Pérez:');
+    expect(mail.body).not.toMatch(/\$\s?\d/);
+    expect(mail.body).toContain('PIN');
+    expect(mail.html).toContain('<table');
+    const pin = (await db.docPins.get('emp2'))!.pin;
+    expect(pin).toMatch(/^\d{6}$/);
+    expect(mail.body).not.toContain(pin);
+    const bytes = new TextDecoder('latin1').decode(await mail.attachment!.arrayBuffer());
+    expect(bytes).toContain('/Encrypt');
+    const doc = (await db.docs.toArray()).find((x) => x.kind === 'pay-stub')!;
+    expect((doc.payload as { signedBy?: { title?: string } }).signedBy?.title).toBe('Dueña');
   });
 });

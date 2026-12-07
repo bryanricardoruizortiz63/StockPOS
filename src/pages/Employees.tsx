@@ -12,7 +12,8 @@ const PIN_RE = CLOUD ? /^\d{6,8}$/ : /^\d{4,8}$/;
 const PIN_HINT = CLOUD ? '6 a 8 dígitos.' : '4 a 8 dígitos.';
 import { money } from '../lib/money';
 import type { Role, User } from '../lib/types';
-import { Badge, Button, Checkbox, Empty, Field, Input, MoneyInput, PageHeader, Panel, Select, Sheet } from '../components/ui';
+import { newPin, setPin as setDocPin } from '../lib/pins';
+import { Badge, Button, Checkbox, Empty, Field, Input, PasswordInput, MoneyInput, PageHeader, Panel, Select, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
 
 export default function EmployeesPage() {
@@ -109,7 +110,7 @@ function AddEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Field label="Fecha de empleo" htmlFor="ah" optional><Input id="ah" type="date" value={f.hireDate} onChange={set('hireDate')} /></Field>
         <Field label="Rol" htmlFor="ar"><Select id="ar" value={role} onChange={(e) => setRole(e.target.value as Role)}><option value="employee">Empleado</option><option value="admin">Administrador</option></Select></Field>
         {role === 'employee' && <Field label="PIN para entrar" htmlFor="api" hint={PIN_HINT}><Input id="api" inputMode="numeric" value={f.pin} onChange={set('pin')} className="num" /></Field>}
-        <Field label="Contraseña" htmlFor="apw" optional={role === 'employee'} hint="Mínimo 10 caracteres con letras y números."><Input id="apw" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
+        <Field label="Contraseña" htmlFor="apw" optional={role === 'employee'} hint="Mínimo 10 caracteres con letras y números."><PasswordInput id="apw" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
         {role === 'employee' && <>
           <Field label="Paga por hora" htmlFor="ara"><MoneyInput id="ara" value={rate} onChange={setRate} /></Field>
           <Field label="Horas por semana" htmlFor="awh"><Input id="awh" inputMode="numeric" value={f.weeklyHours} onChange={set('weeklyHours')} className="num" /></Field>
@@ -155,10 +156,11 @@ function EditEmployee({ user, onClose }: { user: User; onClose: () => void }) {
         <Field label="Correo" htmlFor="ee" hint="El correo es el usuario y no se cambia."><Input id="ee" value={user.email} disabled /></Field>
         <Field label="Puesto" htmlFor="ep" optional><Input id="ep" value={position} onChange={(e) => setPosition(e.target.value)} /></Field>
         <Field label="Fecha de empleo" htmlFor="eh" optional><Input id="eh" type="date" value={hireDate} onChange={(e) => setHireDate(e.target.value)} /></Field>
-        {user.role === 'employee' && <Field label="Nuevo PIN" htmlFor="epi" optional><Input id="epi" inputMode="numeric" value={pin} onChange={(e) => setPinV(e.target.value)} className="num" /></Field>}
-        <Field label="Nueva contraseña" htmlFor="epw" optional><Input id="epw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        {user.role === 'employee' && <Field label="Nuevo PIN para ponchar" htmlFor="epi" optional><Input id="epi" inputMode="numeric" value={pin} onChange={(e) => setPinV(e.target.value)} className="num" /></Field>}
+        <Field label="Nueva contraseña" htmlFor="epw" optional><PasswordInput id="epw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
       </div>
       <div className="mt-5"><Field label="Tiendas"><StorePicker value={storeIds} onChange={setStoreIds} /></Field></div>
+      {user.role === 'employee' && <DocPinRow employeeId={user.id} />}
       <p className="mt-5 text-sm text-ink-2">La paga, horas y deducciones se cambian seleccionando al empleado en la lista y tocando “Editar seleccionados”.</p>
     </Sheet>
   );
@@ -201,5 +203,29 @@ function BulkEdit({ ids, deductions, onClose }: { ids: string[]; deductions: { i
         )}</div>
       </div>
     </Sheet>
+  );
+}
+
+/** PIN de documentos (abre los talonarios). El admin lo ve y puede generar uno nuevo si el empleado lo olvida. */
+function DocPinRow({ employeeId }: { employeeId: string }) {
+  const toast = useToast();
+  const pin = useLiveQuery(() => db.docPins.get(employeeId), [employeeId]);
+  const [show, setShow] = useState(false);
+  async function regenerate() {
+    if (pin && !confirm('¿Generar un PIN de documentos nuevo? Los talonarios ya enviados por email siguen abriendo con el PIN anterior.')) return;
+    await setDocPin(employeeId, newPin());
+    setShow(true);
+    toast('PIN nuevo generado; el empleado lo ve en Mis documentos');
+  }
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-cal px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">PIN de documentos</p>
+        <p className="text-sm text-ink-2">Abre sus talonarios. Se crea solo al emitir su primer talonario.</p>
+      </div>
+      {pin && <span className="num text-lg font-bold tracking-[0.25em]">{show ? pin.pin : '•'.repeat(pin.pin.length)}</span>}
+      {pin && <Button size="sm" variant="ghost" onClick={() => setShow(!show)}>{show ? 'Ocultar' : 'Ver'}</Button>}
+      <Button size="sm" variant="secondary" onClick={regenerate}>{pin ? 'Generar nuevo' : 'Crear PIN'}</Button>
+    </div>
   );
 }

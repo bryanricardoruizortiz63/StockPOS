@@ -1,10 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { saleCustomer } from '../lib/customers';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ClipboardCheck, Download } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
-import { shiftReportBlocks, shiftTotals } from '../lib/flows';
-import { buildPdf } from '../lib/exporters';
+import { shiftReportPdf, shiftTotals } from '../lib/flows';
 import { lowStock } from '../lib/inventory';
 import { money } from '../lib/money';
 import { downloadBlob, fmtDate, fmtDateTime, fmtTime } from '../lib/util';
@@ -70,7 +70,7 @@ function ShiftDetail({ id }: { id: string }) {
 
   async function download() {
     const low = doc ? (doc.payload as { low: { description: string; quantity: number }[] }).low : (await lowStock(store));
-    const pdf = await buildPdf({ title: 'Reporte de cierre de turno', subtitle: `${emp?.name} · ${fmtDate(s.closedAt ?? s.openedAt)}`, storeName: store.name, blocks: shiftReportBlocks(s, emp, t, low), doc });
+    const pdf = await shiftReportPdf(s, emp, t, low, store, doc);
     downloadBlob(pdf, `cierre-${s.id.slice(0, 8)}.pdf`);
   }
 
@@ -79,11 +79,10 @@ function ShiftDetail({ id }: { id: string }) {
       <Link to="/turnos" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Cierres de turno</Link>
       <PageHeader title={`Turno de ${emp?.name ?? '—'}`} description={`${fmtDateTime(s.openedAt)}${s.closedAt ? ` – ${fmtDateTime(s.closedAt)}` : ' · abierto'}`}
         actions={<Button variant="secondary" onClick={download} icon={<Download className="size-4" />}>Descargar PDF</Button>} />
-      <Panel className="grid grid-cols-2 gap-6 p-5 md:grid-cols-5">
+      <Panel className="grid grid-cols-2 gap-6 p-5 md:grid-cols-4">
         <Stat label="Efectivo esperado" value={money(t.expectedCash)} />
         <Stat label="Efectivo contado" value={s.countedCash != null ? money(s.countedCash) : '—'} />
         <Stat label="Diferencia" value={s.difference == null ? '—' : s.difference === 0 ? 'Cuadra' : money(s.difference)} tone={s.difference == null ? undefined : s.difference === 0 ? 'good' : 'bad'} />
-        <Stat label="Tarjetas" value={money(t.cardSales)} />
         <Stat label="ATH Móvil" value={money(t.athSales)} />
       </Panel>
       {s.notes && <p className="mt-4 rounded-xl bg-white p-4 ring-1 ring-line"><b>Notas del empleado:</b> {s.notes}</p>}
@@ -92,7 +91,10 @@ function ShiftDetail({ id }: { id: string }) {
           {t.sales.map((x) => (
             <li key={x.id} className="num flex flex-wrap items-center gap-3 border-b border-line/60 px-5 py-2.5 last:border-0">
               <span className="w-20 shrink-0 whitespace-nowrap text-ink-2">{fmtTime(x.createdAt)}</span>
-              <span className="min-w-40 flex-1 truncate">{x.items.map((i) => `${i.qty}× ${i.description}`).join(', ')}</span>
+              <span className="min-w-40 flex-1">
+                <span className="block truncate">{x.items.map((i) => `${i.qty}× ${i.description}`).join(', ')}</span>
+                {x.customerName && <span className="block truncate text-sm text-ink-2">Cliente: {saleCustomer(x)}</span>}
+              </span>
               <span className="text-sm text-ink-2">{x.method === 'cash' ? 'Efectivo' : x.method === 'card' ? 'Tarjeta' : 'ATH Móvil'}{x.paymentRef ? ` · ${x.paymentRef}` : ''}</span>
               <span className="w-20 text-right font-semibold">{money(x.total)}</span>
             </li>

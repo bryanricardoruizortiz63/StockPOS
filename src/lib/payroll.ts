@@ -1,5 +1,7 @@
 import { db, getSetting, setSetting } from './db';
-import { dayKey, startOfWeek, uid } from './util';
+import { DEFAULT_TZ, activeTz, dayEnd, dayKey, dayStart, startOfWeek, uid } from './util';
+import { applyCorrections } from './corrections';
+import { leaveLines } from './timeoff';
 import type { Bonus, DeductionType, PayStub, PayStubLine, Punch, User } from './types';
 
 export interface PayrollRules {
@@ -37,7 +39,7 @@ export interface Interval { in: number; out: number; day: string }
  * Break no pagado: la salida a break cierra el tramo y el regreso abre otro.
  * Break pagado: los ponches de break no cortan el tiempo.
  */
-export function pairPunches(punches: Punch[], breakPaid = false): { intervals: Interval[]; open: Punch[] } {
+export function pairPunches(punches: Punch[], breakPaid = false, tz = activeTz()): { intervals: Interval[]; open: Punch[] } {
   const sorted = [...punches]
     .filter((p) => !(breakPaid && (p.type === 'break-start' || p.type === 'break-end')))
     .map((p) => (p.type === 'break-end' ? { ...p, type: 'in' as const } : p.type === 'break-start' ? { ...p, type: 'out' as const } : p))
@@ -50,7 +52,7 @@ export function pairPunches(punches: Punch[], breakPaid = false): { intervals: I
       if (pending) open.push(pending);
       pending = p;
     } else if (pending) {
-      intervals.push({ in: pending.at, out: p.at, day: dayKey(pending.at) });
+      intervals.push({ in: pending.at, out: p.at, day: dayKey(pending.at, tz) });
       pending = null;
     }
   }
@@ -99,10 +101,15 @@ export type PayStubDraft = Omit<PayStub, 'id' | 'docId' | 'createdAt'> & { bonus
 
 export async function draftPayStub(user: User, storeId: string, periodStart: string, periodEnd: string): Promise<PayStubDraft> {
   const rules = await getRules();
-  const from = new Date(periodStart + 'T00:00:00-04:00').getTime();
-  const to = new Date(periodEnd + 'T23:59:59.999-04:00').getTime();
-  const punches = (await db.punches.where('[employeeId+at]').between([user.id, from], [user.id, to], true, true).toArray());
-  const { intervals, open } = pairPunches(punches, rules.breakPaid);
+  // El periodo se cuenta en la zona horaria de la tienda.
+  const tz = (await db.stores.get(storeId))?.timezone ?? DEFAULT_TZ;
+  const from = dayStart(periodStart, tz);
+  const to = dayEnd(periodEnd, tz);
+  // Se buscan ponches con margen de 2 días porque una corrección aprobada puede moverlos de periodo.
+  const raw = await db.punches.where('[employeeId+at]').between([user.id, from - 2 * 864e5], [user.id, to + 2 * 864e5], true, true).toArray();
+  const corrections = await db.punchCorrections.where('employeeId').equals(user.id).toArray();
+  const punches = applyCorrections(raw, corrections).filter((p) => p.at >= from && p.at <= to);
+  const { intervals, open } = pairPunches(punches, rules.breakPaid, tz);
   const { regularHours, overtimeHours } = computeHours(intervals, rules);
   const otRate = user.overtimeRate ?? Math.round(user.hourlyRate * rules.overtimeMultiplier);
   const regularPay = Math.round(regularHours * user.hourlyRate);
@@ -110,7 +117,8 @@ export async function draftPayStub(user: User, storeId: string, periodStart: str
   const bonuses: Bonus[] = (await db.bonuses.where('employeeId').equals(user.id).toArray())
     .filter((b) => !b.payStubId && b.date >= periodStart && b.date <= periodEnd);
   const bonusLines = bonuses.map((b) => ({ label: b.description || 'Bono', amount: b.amount }));
-  const gross = regularPay + overtimePay + bonusLines.reduce((s, b) => s + b.amount, 0);
+  const leave = await leaveLines(user.id, storeId, periodStart, periodEnd, user.hourlyRate);
+  const gross = regularPay + overtimePay + leave.reduce((s, l) => s + l.amount, 0) + bonusLines.reduce((s, b) => s + b.amount, 0);
   const order = BUILTIN_DEDUCTIONS.map((d) => d.id);
   const rank = (id: string) => (order.indexOf(id) + 1 || order.length + 1);
   const types = (await db.deductions.toArray()).sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
@@ -119,7 +127,7 @@ export async function draftPayStub(user: User, storeId: string, periodStart: str
   return {
     employeeId: user.id, storeId, periodStart, periodEnd, regularHours, overtimeHours,
     hourlyRate: user.hourlyRate, overtimeRate: otRate, regularPay, overtimePay,
-    bonuses: bonusLines, gross, deductions, net, bonusIds: bonuses.map((b) => b.id), openPunches: open.length,
+    bonuses: bonusLines, leave, gross, deductions, net, bonusIds: bonuses.map((b) => b.id), openPunches: open.length,
   };
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Field, Input } from '../components/ui';
+import { Button, Field, Input, PasswordInput } from '../components/ui';
 import { FacadePicker } from '../components/FacadePicker';
 import { errMsg } from '../components/toast';
 import { initialSetup } from '../lib/setup';
@@ -39,7 +39,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
       <form onSubmit={submit} className="flex flex-col gap-5">
         <Field label="Tu nombre" htmlFor="n"><Input id="n" required value={f.adminName} onChange={set('adminName')} autoComplete="name" /></Field>
         <Field label="Correo electrónico" htmlFor="e"><Input id="e" type="email" required value={f.email} onChange={set('email')} autoComplete="email" /></Field>
-        <Field label="Contraseña" htmlFor="p" hint="Mínimo 10 caracteres, con letras y números."><Input id="p" type="password" required value={f.password} onChange={set('password')} autoComplete="new-password" /></Field>
+        <Field label="Contraseña" htmlFor="p" hint="Mínimo 10 caracteres, con letras y números."><PasswordInput id="p" required value={f.password} onChange={set('password')} autoComplete="new-password" /></Field>
         <div className="grid gap-5 sm:grid-cols-[1fr_8rem]">
           <Field label="Nombre de la tienda" htmlFor="s"><Input id="s" required value={f.storeName} onChange={set('storeName')} /></Field>
           <Field label="IVU (%)" htmlFor="i"><Input id="i" inputMode="decimal" required value={f.ivu} onChange={set('ivu')} className="num" /></Field>

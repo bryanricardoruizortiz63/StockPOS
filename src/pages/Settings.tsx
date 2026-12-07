@@ -6,8 +6,6 @@ import { useActive } from '../lib/session';
 import { keyFingerprint } from '../lib/crypto';
 import { newTotpSecret, totpUri, verifyTotp } from '../lib/totp';
 import { biometricsAvailable, registerPasskey } from '../lib/webauthn';
-import { athConfigured } from '../lib/payments/athmovil';
-import { tapToPayAvailable } from '../lib/payments/stripeTerminal';
 import { emailBackendConfigured } from '../lib/notify';
 import { loadDemoData } from '../lib/setup';
 import { setPassword, validatePassword } from '../lib/auth';
@@ -16,8 +14,10 @@ import { CLOUD } from '../lib/config';
 import { supabase } from '../lib/cloud';
 import { totpFactor } from '../lib/cloudAuth';
 import { devicePasskeys, saveDevicePasskeys } from '../lib/webauthn';
-import { Button, Field, Input, PageHeader, Panel, Sheet } from '../components/ui';
+import { Button, Field, Input, PasswordInput, PageHeader, Panel, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
+import { TimePrefsPanel } from '../components/TimePrefs';
+import { SignaturePanel } from '../components/SignaturePanel';
 
 function Status({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
   return (
@@ -71,6 +71,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Configuración" />
+      <div className="mb-5"><TimePrefsPanel /></div>
       <Panel title="Seguridad de tu cuenta">
         <ul>
           <li className="flex flex-wrap items-center gap-3 border-b border-line/60 px-5 py-4">
@@ -87,21 +88,21 @@ export default function SettingsPage() {
           ))}
           {bio && <li className="px-5 py-4"><Button size="sm" variant="secondary" onClick={addPasskey} icon={<Fingerprint className="size-4" />}>Añadir Face ID / huella de este dispositivo</Button></li>}
           <li className="flex flex-wrap items-end gap-3 border-t border-line/60 px-5 py-4">
-            <Field label="Nueva contraseña" htmlFor="npw"><Input id="npw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className="w-64" /></Field>
+            <Field label="Nueva contraseña" htmlFor="npw"><PasswordInput id="npw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className="w-64" /></Field>
             <Button variant="secondary" disabled={!pw} onClick={changePw}>Cambiar</Button>
           </li>
         </ul>
       </Panel>
 
+      <SignaturePanel />
       <Panel className="mt-5" title="Conexiones">
         <ul>
-          <Status ok={athConfigured()} label="ATH Móvil Business" hint={athConfigured() ? 'Cobro directo al teléfono del cliente; la confirmación se adjunta sola.' : 'Modo manual: el cajero escribe la referencia. Pon VITE_ATHM_PUBLIC_TOKEN para cobrar directo.'} />
-          <Status ok={tapToPayAvailable()} label="Tarjetas contactless (Stripe Terminal)" hint={tapToPayAvailable() ? 'Tap to Pay activo en este dispositivo.' : 'Se registra la autorización de una terminal externa. Tap to Pay funciona en la app instalada con el backend de Stripe.'} />
+          <Status ok label="Pagos: efectivo y ATH Móvil" hint="En ATH Móvil el cliente paga a la cuenta ATH Business de la tienda y el cajero escribe el número de referencia." />
           <Status ok={emailBackendConfigured()} label="Envío de correos" hint={emailBackendConfigured() ? 'Talonarios, cartas y reportes salen por email.' : 'Los correos quedan en “Correos enviados” hasta conectar Supabase.'} />
         </ul>
       </Panel>
 
-      <Panel className="mt-5" title="Firma de documentos">
+      <Panel className="mt-5" title="Firma digital (verificación)">
         <p className="px-5 py-4 text-ink-2">Talonarios, cartas, reportes y ponches se firman con la llave <b className="num text-ink">{fp}</b>. Cualquiera puede comprobarlos en Verificar documento con el código impreso.</p>
       </Panel>
 

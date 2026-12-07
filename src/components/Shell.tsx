@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Bell, Boxes, CalendarDays, ChartColumnBig, ClipboardCheck, Clock, FileText, LogOut, Mail, Menu, Settings,
-  ShieldCheck, ShoppingCart, Store as StoreIcon, Users, Wallet, Fingerprint,
+  Contact, ShieldCheck, ShoppingCart, Store as StoreIcon, Users, Wallet, Fingerprint,
 } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
@@ -24,6 +24,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: '/inventario', label: 'Inventario', icon: I(Boxes), mobile: true },
     { to: '/turno', label: 'Mi turno y cuadre', icon: I(Wallet) },
     { to: '/reportes', label: 'Reportes', icon: I(ChartColumnBig), admin: true, mobile: true },
+    { to: '/clientes', label: 'Clientes', icon: I(Contact), admin: true },
     { to: '/turnos', label: 'Cierres de turno', icon: I(ClipboardCheck), admin: true },
   ] },
   { group: 'Personal', items: [
@@ -40,6 +41,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: '/tiendas', label: 'Tiendas', icon: I(StoreIcon), admin: true },
     { to: '/configuracion', label: 'Configuración', icon: I(Settings), admin: true },
     { to: '/salida', label: 'Correos enviados', icon: I(Mail), admin: true },
+    { to: '/preferencias', label: 'Preferencias', icon: I(Settings), employee: true },
     { to: '/verificar', label: 'Verificar documento', icon: I(ShieldCheck) },
   ] },
 ];
@@ -165,7 +167,7 @@ function BottomBar() {
   return (
     <>
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-adoquin text-on-adoquin lg:hidden" aria-label="Principal">
-        <div className="grid h-16 grid-cols-5">
+        <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, minmax(0, 1fr))` }}>
           {primary.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => clsx('flex flex-col items-center justify-center gap-1 text-[11px] font-semibold', isActive ? 'text-facade' : 'text-on-adoquin-2')}>
               {i.icon}{i.label}

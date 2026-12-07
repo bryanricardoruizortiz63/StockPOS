@@ -8,7 +8,7 @@ import { PROJECT_REF } from './config';
  * La llave privada se crea aquí sin posibilidad de exportarla y se guarda en una base aparte,
  * que NO se borra al cerrar sesión. El servidor solo conoce la llave pública.
  */
-export interface KioskDevice { id: 'this'; deviceId: string; storeId?: string; storeName: string; color: string; key: CryptoKey; createdAt: number }
+export interface KioskDevice { id: 'this'; deviceId: string; storeId?: string; storeName: string; color: string; timezone?: string; key: CryptoKey; createdAt: number }
 
 class DeviceDB extends Dexie {
   device!: Table<KioskDevice, string>;
@@ -27,17 +27,17 @@ export async function thisKiosk(): Promise<KioskDevice | undefined> {
 export async function registerThisDevice(storeId: string, name: string) {
   const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
   const pub = await crypto.subtle.exportKey('jwk', kp.publicKey);
-  const r = await callFn<{ deviceId: string; store: { name: string; color: string } }>('kiosk', {
+  const r = await callFn<{ deviceId: string; store: { name: string; color: string; timezone?: string } }>('kiosk', {
     action: 'register', storeId, name, publicKey: { kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y },
   });
-  const dev: KioskDevice = { id: 'this', deviceId: r.deviceId, storeId, storeName: r.store.name, color: r.store.color, key: kp.privateKey, createdAt: Date.now() };
+  const dev: KioskDevice = { id: 'this', deviceId: r.deviceId, storeId, storeName: r.store.name, color: r.store.color, timezone: r.store.timezone, key: kp.privateKey, createdAt: Date.now() };
   await ddb.device.put(dev);
   return dev;
 }
 
 export async function forgetThisDevice() { await ddb.device.delete('this'); }
 
-export interface KioskCode { payload: string; store: { name: string; color: string }; period: number; serverTime: number }
+export interface KioskCode { payload: string; store: { name: string; color: string; timezone?: string }; period: number; serverTime: number }
 
 /** Prueba firmada de que la petición sale de esta tableta. */
 export async function deviceProof(dev: KioskDevice) {

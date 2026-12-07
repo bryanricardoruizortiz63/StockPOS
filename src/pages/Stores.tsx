@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { MapPin, MonitorSmartphone, Nfc, Plus, Printer, RefreshCw } from 'lucide-react';
 import { db } from '../lib/db';
@@ -12,10 +12,10 @@ import { newTotpSecret } from '../lib/totp';
 import { CLOUD } from '../lib/config';
 import { forgetThisDevice, registerThisDevice, thisKiosk } from '../lib/kioskDevice';
 import { syncNow } from '../lib/sync';
-import { fmtDateTime } from '../lib/util';
+import { DEFAULT_TZ, fmtDateTime, timeZoneOptions, tzLabel } from '../lib/util';
 import { pct } from '../lib/money';
 import type { FacadeColor, Store } from '../lib/types';
-import { Banner, Button, Field, Input, PageHeader, Panel, Sheet } from '../components/ui';
+import { Banner, Button, Checkbox, Field, Input, PageHeader, Panel, Select, Sheet } from '../components/ui';
 import { FacadePicker, FACADES } from '../components/FacadePicker';
 import { errMsg, useToast } from '../components/toast';
 
@@ -23,6 +23,13 @@ export default function StoresPage() {
   const stores = useLiveQuery(() => db.stores.orderBy('name').toArray(), []) ?? [];
   const [edit, setEdit] = useState<Store | 'new' | null>(null);
   const [punch, setPunch] = useState<Store | null>(null);
+  // /tiendas?ponches=<id> abre directo la sección de ponches de esa tienda (enlace desde Ponches).
+  const [params, setParams] = useSearchParams();
+  const want = params.get('ponches');
+  useEffect(() => {
+    const s = want && stores.find((x) => x.id === want);
+    if (s) { setPunch(s); setParams({}, { replace: true }); }
+  }, [want, stores, setParams]);
   return (
     <>
       <PageHeader title="Tiendas" description="Cada tienda tiene sus empleados, productos, IVU y color." actions={<Button onClick={() => setEdit('new')} icon={<Plus className="size-4" />}>Nueva tienda</Button>} />
@@ -63,6 +70,9 @@ function StoreSheet({ store, onClose }: { store: Store | null; onClose: () => vo
   const [geo, setGeo] = useState(store?.geofence);
   const [radius, setRadius] = useState(String(store?.geofence?.radiusM ?? 75));
   const [locating, setLocating] = useState(false);
+  const [tz, setTz] = useState(store?.timezone ?? DEFAULT_TZ);
+  const [askCustomer, setAskCustomer] = useState(store?.askCustomer ?? false);
+  const zones = useMemo(timeZoneOptions, []);
 
   async function locate() {
     setLocating(true);
@@ -78,11 +88,11 @@ function StoreSheet({ store, onClose }: { store: Store | null; onClose: () => vo
     const a = Number(alert);
     const geofence = geo ? { ...geo, radiusM: Math.max(20, Number(radius) || 75) } : undefined;
     if (store) {
-      await db.stores.update(store.id, { name: name.trim(), address: address.trim() || undefined, ivuRate: r / 100, defaultAlertThreshold: Number.isInteger(a) && a >= 0 ? a : 5, color, geofence });
+      await db.stores.update(store.id, { name: name.trim(), address: address.trim() || undefined, ivuRate: r / 100, defaultAlertThreshold: Number.isInteger(a) && a >= 0 ? a : 5, color, geofence, timezone: tz, askCustomer });
       toast(store.ivuRate !== r / 100 ? `IVU actualizado a ${r}% — aplica desde la próxima venta` : 'Tienda guardada');
     } else {
       const s = await createStore({ name, color, ivuRate: r / 100, address, defaultAlertThreshold: a });
-      if (geofence) await db.stores.update(s.id, { geofence });
+      await db.stores.update(s.id, { timezone: tz, askCustomer, ...(geofence ? { geofence } : {}) });
       await db.users.update(user.id, { storeIds: [...new Set([...user.storeIds, s.id])] });
       toast('Tienda creada');
     }
@@ -97,6 +107,13 @@ function StoreSheet({ store, onClose }: { store: Store | null; onClose: () => vo
         <div className="grid grid-cols-2 gap-3">
           <Field label="IVU (%)" htmlFor="si" hint="Puedes cambiarlo cuando quieras."><Input id="si" inputMode="decimal" className="num" value={ivu} onChange={(e) => setIvu(e.target.value)} /></Field>
           <Field label="Alerta general" htmlFor="sl" hint="Unidades."><Input id="sl" inputMode="numeric" className="num" value={alert} onChange={(e) => setAlert(e.target.value)} /></Field>
+        </div>
+        <Field label="Zona horaria" htmlFor="stz" hint="Los empleados y la tableta de esta tienda usan esta hora. Cada usuario elige si la ve en 12 o 24 horas.">
+          <Select id="stz" value={tz} onChange={(e) => setTz(e.target.value)}>{zones.map((z) => <option key={z} value={z}>{tzLabel(z)} · {z}</option>)}</Select>
+        </Field>
+        <div className="rounded-xl bg-cal px-4 py-3">
+          <Checkbox label={<b>Pedir datos del cliente al vender</b>} checked={askCustomer} onChange={setAskCustomer} />
+          <p className="mt-1 pl-8 text-sm text-ink-2">Al empezar cada venta la caja pide el teléfono; si es nuevo, nombre, apellido y si acepta promociones. El empleado puede saltarlo.</p>
         </div>
         <Field label="Color"><FacadePicker value={color} onChange={setColor} /></Field>
         <Field label="Geocerca para ponchar" optional hint="Párate dentro de la tienda y fija la ubicación. Los ponches fuera del radio se rechazan.">

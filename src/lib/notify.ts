@@ -1,5 +1,7 @@
 import { db } from './db';
 import { uid } from './util';
+import { CLOUD } from './config';
+import { callFn } from './cloud';
 import type { Notice, OutboxMail } from './types';
 
 export async function notify(n: Omit<Notice, 'id' | 'read' | 'createdAt'>) {
@@ -18,10 +20,7 @@ export async function queueMail(m: Omit<OutboxMail, 'id' | 'status' | 'createdAt
   return mail;
 }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-export const emailBackendConfigured = () => !!(SUPABASE_URL && SUPABASE_KEY);
+export const emailBackendConfigured = () => CLOUD;
 
 async function blobToB64(b: Blob) {
   const buf = new Uint8Array(await b.arrayBuffer());
@@ -30,19 +29,17 @@ async function blobToB64(b: Blob) {
   return btoa(s);
 }
 
+/** Envía con la función `send-email` del servidor (Resend), con la sesión del usuario. */
 export async function trySend(mail: OutboxMail) {
   if (!emailBackendConfigured()) return;
   try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SUPABASE_KEY}`, 'Idempotency-Key': mail.id },
-      body: JSON.stringify({
-        to: mail.to, subject: mail.subject, text: mail.body,
-        attachment: mail.attachment ? { filename: mail.attachmentName, content: await blobToB64(mail.attachment) } : undefined,
-      }),
+    await callFn('send-email', {
+      key: mail.id, to: mail.to, subject: mail.subject, text: mail.body, html: mail.html,
+      attachment: mail.attachment ? { filename: mail.attachmentName, content: await blobToB64(mail.attachment) } : undefined,
     });
-    await db.outbox.update(mail.id, { status: res.ok ? 'sent' : 'failed' });
-  } catch {
+    await db.outbox.update(mail.id, { status: 'sent' });
+  } catch (e) {
+    console.warn('send-email', e instanceof Error ? e.message : e);
     await db.outbox.update(mail.id, { status: 'failed' });
   }
 }

@@ -28,7 +28,7 @@ export default function PayrollPage() {
 }
 
 function RunPayroll() {
-  const { store } = useActive();
+  const { store, user } = useActive();
   const toast = useToast();
   const [rules, setRules] = useState<PayrollRules | null>(null);
   const [period, setPeriod] = useState<[string, string] | null>(null);
@@ -52,7 +52,7 @@ function RunPayroll() {
     if (!list.length) return toast('No hay talonarios con pago en este periodo.', 'bad');
     if (!confirm(`Emitir ${list.length} talonarios firmados y enviarlos por email?`)) return;
     setBusy(true);
-    try { await issuePayroll(list, store); toast(`${list.length} talonarios emitidos`); setDrafts(null); }
+    try { await issuePayroll(list, store, user); toast(`${list.length} talonarios emitidos`); setDrafts(null); }
     catch (e) { toast(errMsg(e), 'bad'); } finally { setBusy(false); }
   }
   const name = new Map(emps.map((e) => [e.id, e.name]));
@@ -72,11 +72,11 @@ function RunPayroll() {
       {drafts && (
         <Panel className="mt-5">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left">
+            <table className="w-full min-w-[920px] text-left">
               <thead className="text-sm text-ink-2"><tr className="border-b border-line">
                 <th className="w-12 px-5 py-3" /><th className="px-3 py-3 font-semibold">Empleado</th>
                 <th className="px-3 py-3 text-right font-semibold">Horas</th><th className="px-3 py-3 text-right font-semibold">Extra</th>
-                <th className="px-3 py-3 text-right font-semibold">Bonos</th><th className="px-3 py-3 text-right font-semibold">Bruto</th>
+                <th className="px-3 py-3 text-right font-semibold">Feriados y licencias</th><th className="px-3 py-3 text-right font-semibold">Bonos</th><th className="px-3 py-3 text-right font-semibold">Bruto</th>
                 <th className="px-3 py-3 text-right font-semibold">Deducciones</th><th className="px-5 py-3 text-right font-semibold">Neto</th></tr></thead>
               <tbody>{drafts.map((d) => (
                 <tr key={d.employeeId} className={`border-b border-line/60 last:border-0 ${skip.has(d.employeeId) ? 'opacity-45' : ''}`}>
@@ -84,13 +84,14 @@ function RunPayroll() {
                   <td className="px-3 py-3 font-semibold">{name.get(d.employeeId)} {d.openPunches > 0 && <Badge tone="warn"><TriangleAlert className="size-3" />{d.openPunches} sin salida</Badge>}</td>
                   <td className="num px-3 py-3 text-right">{d.regularHours.toFixed(2)}</td>
                   <td className="num px-3 py-3 text-right">{d.overtimeHours.toFixed(2)}</td>
+                  <td className="num px-3 py-3 text-right" title={(d.leave ?? []).map((x) => `${x.label}: ${x.hours} h`).join('\n')}>{money((d.leave ?? []).reduce((a, b) => a + b.amount, 0))}</td>
                   <td className="num px-3 py-3 text-right">{money(d.bonuses.reduce((a, b) => a + b.amount, 0))}</td>
                   <td className="num px-3 py-3 text-right">{money(d.gross)}</td>
                   <td className="num px-3 py-3 text-right text-ink-2" title={d.deductions.map((x) => `${x.label}: ${money(x.amount)}`).join('\n')}>−{money(d.deductions.reduce((a, b) => a + b.amount, 0))}</td>
                   <td className="num px-5 py-3 text-right text-lg font-bold">{money(d.net)}</td>
                 </tr>
               ))}</tbody>
-              {totals && <tfoot><tr className="bg-cal font-bold"><td colSpan={5} className="px-5 py-3">Total</td><td className="num px-3 py-3 text-right">{money(totals.gross)}</td><td /><td className="num px-5 py-3 text-right">{money(totals.net)}</td></tr></tfoot>}
+              {totals && <tfoot><tr className="bg-cal font-bold"><td colSpan={6} className="px-5 py-3">Total</td><td className="num px-3 py-3 text-right">{money(totals.gross)}</td><td /><td className="num px-5 py-3 text-right">{money(totals.net)}</td></tr></tfoot>}
             </table>
           </div>
           {drafts.some((d) => d.openPunches > 0) && <div className="px-5 pt-4"><Banner tone="warn">Hay entradas sin salida; esas horas no se pagan hasta que se corrija el ponche en Ponches.</Banner></div>}
@@ -238,7 +239,7 @@ function History() {
           <li key={s.id} className="flex flex-wrap items-center gap-3 border-b border-line/60 px-5 py-3 last:border-0">
             <div className="min-w-0 flex-1"><p className="font-semibold">{data.names.get(s.employeeId)}</p><p className="num text-sm text-ink-2">{fmtDate(s.periodStart)} – {fmtDate(s.periodEnd)} · {(s.regularHours + s.overtimeHours).toFixed(2)} h</p></div>
             <span className="num font-bold">{money(s.net)}</span>
-            <Button size="sm" variant="ghost" icon={<Download className="size-4" />} onClick={async () => downloadBlob(await payStubPdf(s), `talonario-${s.periodEnd}.pdf`)}>PDF</Button>
+            <Button size="sm" variant="ghost" icon={<Download className="size-4" />} onClick={async () => downloadBlob(await payStubPdf(s, { protect: false }), `talonario-${s.periodEnd}.pdf`)}>PDF</Button>
           </li>
         ))}</ul>
       )}

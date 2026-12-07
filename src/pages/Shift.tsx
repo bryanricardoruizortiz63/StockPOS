@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { saleCustomer } from '../lib/customers';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Calculator, Download, LockKeyhole, Wallet } from 'lucide-react';
 import { useActive } from '../lib/session';
@@ -86,11 +87,10 @@ function CloseShift({ shift, onClosed }: { shift: Shift; onClosed: (v: { shift: 
       <PageHeader title="Cerrar turno y cuadrar caja" description={`Abierto desde ${fmtDateTime(shift.openedAt)}.`} />
       <div className="grid gap-5 lg:grid-cols-[1fr_24rem]">
         <div className="flex flex-col gap-5">
-          <Panel className="grid grid-cols-2 gap-6 p-5 sm:grid-cols-4">
+          <Panel className="grid grid-cols-3 gap-6 p-5">
             <Stat label="Ventas" value={totals.sales.length} />
             <Stat label="Efectivo" value={money(totals.cashSales)} />
-            <Stat label="Tarjetas" value={money(totals.cardSales)} sub="Automático" />
-            <Stat label="ATH Móvil" value={money(totals.athSales)} sub="Automático" />
+            <Stat label="ATH Móvil" value={money(totals.athSales)} sub="Por referencia" />
           </Panel>
           <Panel title="Transacciones del turno">
             {totals.sales.length === 0 ? <p className="px-5 py-8 text-center text-ink-2">Aún no hay ventas en este turno.</p> : (
@@ -98,8 +98,11 @@ function CloseShift({ shift, onClosed }: { shift: Shift; onClosed: (v: { shift: 
                 {[...totals.sales].reverse().map((s) => (
                   <li key={s.id} className="num flex items-center gap-3 border-b border-line/60 px-5 py-2.5 text-[15px] last:border-0">
                     <span className="w-20 shrink-0 whitespace-nowrap text-ink-2">{fmtTime(s.createdAt)}</span>
-                    <span className="flex-1 truncate">{s.items.map((i) => `${i.qty}× ${i.description}`).join(', ')}</span>
-                    <span className="text-sm text-ink-2">{s.method === 'cash' ? 'Efectivo' : s.method === 'card' ? 'Tarjeta' : 'ATH'}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{s.items.map((i) => `${i.qty}× ${i.description}`).join(', ')}</span>
+                      {s.customerName && <span className="block truncate text-sm text-ink-2">{saleCustomer(s)}</span>}
+                    </span>
+                    <span className="text-sm text-ink-2">{s.method === 'cash' ? 'Efectivo' : s.method === 'card' ? 'Tarjeta' : `ATH${s.paymentRef ? ` · ${s.paymentRef}` : ''}`}</span>
                     <span className="w-20 text-right font-semibold">{money(s.total)}</span>
                   </li>
                 ))}

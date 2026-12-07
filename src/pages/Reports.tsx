@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { fmtPhone } from '../lib/customers';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, TrendingUp } from 'lucide-react';
 import { db } from '../lib/db';
@@ -62,7 +63,7 @@ export default function ReportsPage() {
 
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
             <Panel title="Por método de pago">
-              <ul className="p-5">{(['cash', 'athmovil', 'card'] as const).map((m) => {
+              <ul className="p-5">{(['cash', 'athmovil', ...(data.s.byMethod.card ? ['card' as const] : [])] as const).map((m) => {
                 const v = data.s.byMethod[m];
                 const p = data.s.total ? v / data.s.total : 0;
                 return (
@@ -153,16 +154,16 @@ function ExportButtons({ s, names, title }: { s: SalesSummary; names: Map<string
     setBusy(kind);
     try {
       const doc = await createSignedDoc('sales-report', `Ventas · ${store.name} · ${title}`, { from: s.from, to: s.to, total: s.total, count: s.count, ivu: s.ivu, ids: s.sales.map((x) => x.id) }, { storeId: store.id });
-      const salesRows = s.sales.map((x) => [fmtDateTime(x.createdAt), names.get(x.employeeId) ?? '', methodLabel(x.method), x.paymentRef ?? '', x.subtotal / 100, x.ivu / 100, x.total / 100]);
+      const salesRows = s.sales.map((x) => [fmtDateTime(x.createdAt), names.get(x.employeeId) ?? '', x.customerName ?? '', x.customerPhone ? fmtPhone(x.customerPhone) : '', methodLabel(x.method), x.paymentRef ?? '', x.subtotal / 100, x.ivu / 100, x.total / 100]);
       if (kind === 'xlsx') {
         downloadBlob(await buildXlsx([
-          { name: 'Ventas', head: ['Fecha', 'Empleado', 'Método', 'Confirmación', 'Subtotal', 'IVU', 'Total'], rows: salesRows },
+          { name: 'Ventas', head: ['Fecha', 'Empleado', 'Cliente', 'Teléfono', 'Método', 'Confirmación', 'Subtotal', 'IVU', 'Total'], rows: salesRows },
           { name: 'Productos', head: ['Producto', 'Código', 'Unidades', 'Ingreso'], rows: s.top.map((p) => [p.description, p.barcode, p.qty, p.revenue / 100]) },
         ], doc), `ventas-${s.from}-a-${s.to}.xlsx`);
       } else {
         downloadBlob(await buildPdf({ title: 'Reporte de ventas', subtitle: title, storeName: store.name, doc, blocks: [
           { type: 'kv', heading: 'Resumen', rows: [['Ventas', money(s.total)], ['Transacciones', String(s.count)], ['Ticket promedio', money(s.average)], ['IVU cobrado', money(s.ivu)],
-            ['Efectivo', money(s.byMethod.cash)], ['ATH Móvil', money(s.byMethod.athmovil)], ['Tarjeta', money(s.byMethod.card)]] },
+            ['Efectivo', money(s.byMethod.cash)], ['ATH Móvil', money(s.byMethod.athmovil)], ...(s.byMethod.card ? [['Tarjeta', money(s.byMethod.card)] as [string, string]] : [])] },
           { type: 'table', heading: 'Por empleado', head: ['Empleado', 'Ventas', 'Total'], body: s.byEmployee.map((e) => [names.get(e.employeeId) ?? '', e.count, money(e.total)]) },
           { type: 'table', heading: 'Más vendidos', head: ['Producto', 'Unidades', 'Ingreso'], body: s.top.slice(0, 25).map((p) => [p.description, p.qty, money(p.revenue)]) },
         ] }), `ventas-${s.from}-a-${s.to}.pdf`);
