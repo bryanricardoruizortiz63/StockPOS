@@ -79,11 +79,10 @@ function ShiftDetail({ id }: { id: string }) {
       <Link to="/turnos" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Cierres de turno</Link>
       <PageHeader title={`Turno de ${emp?.name ?? '—'}`} description={`${fmtDateTime(s.openedAt)}${s.closedAt ? ` – ${fmtDateTime(s.closedAt)}` : ' · abierto'}`}
         actions={<Button variant="secondary" onClick={download} icon={<Download className="size-4" />}>Descargar PDF</Button>} />
-      <Panel className="grid grid-cols-2 gap-6 p-5 md:grid-cols-5">
+      <Panel className="grid grid-cols-2 gap-6 p-5 md:grid-cols-4">
         <Stat label="Efectivo esperado" value={money(t.expectedCash)} />
         <Stat label="Efectivo contado" value={s.countedCash != null ? money(s.countedCash) : '—'} />
         <Stat label="Diferencia" value={s.difference == null ? '—' : s.difference === 0 ? 'Cuadra' : money(s.difference)} tone={s.difference == null ? undefined : s.difference === 0 ? 'good' : 'bad'} />
-        <Stat label="Tarjetas" value={money(t.cardSales)} />
         <Stat label="ATH Móvil" value={money(t.athSales)} />
       </Panel>
       {s.notes && <p className="mt-4 rounded-xl bg-white p-4 ring-1 ring-line"><b>Notas del empleado:</b> {s.notes}</p>}

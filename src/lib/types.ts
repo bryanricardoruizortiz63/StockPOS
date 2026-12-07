@@ -19,6 +19,8 @@ export interface Store {
   geofence?: { lat: number; lng: number; radiusM: number };
   /** Zona horaria IANA de la tienda (la fija el admin). Por defecto America/Puerto_Rico. */
   timezone?: string;
+  /** Pedir teléfono del cliente al empezar cada venta (lo activa el admin). */
+  askCustomer?: boolean;
   createdAt: number;
 }
 
@@ -104,6 +106,29 @@ export interface Sale {
   status: 'completed' | 'voided';
   createdAt: number;
   day: string; // YYYY-MM-DD (hora de PR)
+  /** Cliente registrado en la caja (si dio sus datos). */
+  customerId?: string;
+  customerPhone?: string;
+}
+
+/** Cliente registrado en la caja. El teléfono (10 dígitos) es único por tienda. */
+export interface Customer {
+  id: string;
+  storeId: string;
+  phone: string;
+  firstName: string;
+  lastName?: string;
+  email?: string;
+  /** Aceptó recibir promociones (TCPA): cuándo, quién lo registró y el texto que se le leyó. */
+  promoOptIn: boolean;
+  optInAt?: number;
+  optInText?: string;
+  /** Pidió no recibir más promociones (respondió BAJA). */
+  doNotContact?: boolean;
+  notes?: string;
+  createdAt: number;
+  createdBy?: string;
+  updatedAt?: number;
 }
 
 export interface PaymentAttempt {

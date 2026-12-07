@@ -236,4 +236,27 @@ describe('tiempo libre, feriados y horarios', () => {
     const notices = await db.notices.where('userId').equals('emp1').toArray();
     expect(notices.map((n) => n.title)).toEqual(expect.arrayContaining(['Tienda cerrada: Cierre', 'Tiempo libre aprobado']));
   });
+
+  it('clientes: teléfono, registro en la venta, visitas y contactos', async () => {
+    const { store, admin, p } = await setup();
+    const { normPhone, findCustomer, registerCustomer, statsByPhone, toVcf, canPromo } = await import('./customers');
+    const { db } = await import('./db');
+    expect(normPhone('(787) 555-1234')).toBe('7875551234');
+    expect(normPhone('+1 787 555 1234')).toBe('7875551234');
+    expect(normPhone('555-1234')).toBeNull();
+    expect(await findCustomer(store.id, '787-555-1234')).toBeNull();
+    const c = await registerCustomer({ storeId: store.id, storeName: store.name, phone: '787 555 1234', firstName: ' Luis ', lastName: 'Ortiz', promoOptIn: true, by: admin.id });
+    expect(c.firstName).toBe('Luis');
+    expect((await findCustomer(store.id, '7875551234'))?.id).toBe(c.id);
+    const row = (await db.customers.get(c.id))!;
+    expect(row.optInText).toContain('BAJA');
+    for (const k of ['k1', 'k2']) {
+      await commitSale({ idempotencyKey: k, store, shiftId: 's', employeeId: admin.id, items: [{ productId: p.id, description: 'Café', barcode: '123', qty: 1, unitPrice: 1000 }], method: 'cash', tendered: 2000, customer: { id: c.id, phone: c.phone } });
+    }
+    const st = statsByPhone(await db.sales.toArray()).get('7875551234');
+    expect(st?.visits).toBe(2);
+    expect(st?.total).toBe(2230);
+    expect(toVcf([row], 'Colmado')).toContain('TEL;TYPE=CELL:+17875551234');
+    expect(canPromo({ ...row, doNotContact: true })).toBe(false);
+  });
 });

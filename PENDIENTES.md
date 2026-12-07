@@ -1,5 +1,7 @@
 # Arreglos pendientes de StockPOS
 
+**Parte 4 hecha (7 dic 2026):** puntos 13, 14 y 15 (opción gratis). Sincronización instantánea con Realtime, botón "Al día" quitado (solo sale un aviso si no hay internet o hay un error), registro de clientes en la caja y página Clientes con Excel, contactos .vcf para WhatsApp Business y botones de WhatsApp/Mensaje por cliente. También se quitó el pago con tarjeta: la caja cobra solo en efectivo y ATH Móvil con número de referencia (pedido del usuario). Promociones automáticas pagadas (Twilio, API de WhatsApp) y por correo quedan para más adelante si se piden.
+
 **Parte 3 hecha (7 dic 2026):** puntos 10, 11 y 12 (tiempo libre, feriados y cierres, horarios en borrador y avisos al empleado). La foto de la excusa se guarda comprimida dentro de la solicitud (solo la ven el empleado y el admin), no en un bucket aparte. También se arregló un error de sincronización: los avisos que un empleado le manda al admin (por ejemplo, la corrección de ponche) no subían al servidor.
 
 **Parte 2 hecha (4 dic 2026):** punto 8 (12/24 horas por usuario en Preferencias y zona horaria por tienda en Tiendas).

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { Banknote, CreditCard, Minus, PackageSearch, Plus, ScanBarcode, Search, ShoppingCart, Smartphone, Trash2, Wallet } from 'lucide-react';
+import { Banknote, Minus, PackageSearch, Plus, ScanBarcode, Search, ShoppingCart, Smartphone, Trash2, UserRound, Wallet, X } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { computeTotals, money, pct } from '../lib/money';
@@ -13,6 +13,8 @@ import { Banner, Button, Field, MoneyInput, Sheet } from '../components/ui';
 import { Scanner } from '../components/Scanner';
 import { errMsg, useToast } from '../components/toast';
 import { Checkout } from './Checkout';
+import { CustomerStep } from '../components/CustomerStep';
+import { customerName, type FoundCustomer } from '../lib/customers';
 
 interface Line extends SaleItem { stock: number }
 
@@ -26,11 +28,18 @@ export function PosPage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [pay, setPay] = useState<PayMethod | null>(null);
   const search = useRef<HTMLInputElement>(null);
+  // Cliente de la venta: null = falta preguntar; 'skip' = no quiso dar datos.
+  const [customer, setCustomer] = useState<FoundCustomer | 'skip' | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
 
   const products = useLiveQuery(() => db.products.where('storeId').equals(store.id).toArray(), [store.id]) ?? [];
   const shift = useLiveQuery(async () => (await currentShift(user.id, store.id)) ?? null, [user.id, store.id]);
 
-  useEffect(() => { setCart([]); }, [store.id]);
+  useEffect(() => { setCart([]); setCustomer(null); }, [store.id]);
+  // Al empezar cada venta (caja abierta, carrito vacío) se pide el teléfono si el admin lo activó.
+  useEffect(() => {
+    if (store.askCustomer && shift && customer === null && cart.length === 0 && pay == null) setAskOpen(true);
+  }, [store.askCustomer, shift, customer, cart.length, pay]);
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean) as string[])].sort(), [products]);
   const shown = useMemo(() => {
@@ -69,7 +78,9 @@ export function PosPage() {
 
   const cloneCart = (inSheet = false) => (
     <CartPanel inSheet={inSheet} cart={cart} setQty={setQty} totals={totals} ivuRate={store.ivuRate} canPay={!!shift && cart.length > 0}
-      onPay={(m) => { setCartOpen(false); setPay(m); }} onClear={() => setCart([])} />
+      onPay={(m) => { setCartOpen(false); setPay(m); }} onClear={() => setCart([])}
+      customer={store.askCustomer || (customer && customer !== 'skip') ? customer : undefined}
+      onCustomer={() => setAskOpen(true)} onClearCustomer={() => setCustomer('skip')} />
   );
 
   return (
@@ -167,15 +178,19 @@ export function PosPage() {
         <Checkout
           open={pay != null} initialMethod={pay ?? 'cash'} onClose={() => setPay(null)} store={store} shiftId={shift.id} employeeId={user.id}
           items={cart.map(({ stock: _s, ...l }) => { void _s; return l; })} totals={totals}
-          onDone={() => { setCart([]); search.current?.focus(); }}
+          customer={customer && customer !== 'skip' ? { id: customer.id, phone: customer.phone } : undefined}
+          onDone={() => { setCart([]); setCustomer(null); search.current?.focus(); }}
         />
       )}
+      <CustomerStep open={askOpen && pay == null} onDone={(c) => { setCustomer(c); setAskOpen(false); search.current?.focus(); }}
+        onSkip={() => { setCustomer((c) => c ?? 'skip'); setAskOpen(false); }} />
     </div>
   );
 }
 
-function CartPanel({ inSheet, cart, setQty, totals, ivuRate, canPay, onPay, onClear }: {
+function CartPanel({ inSheet, cart, setQty, totals, ivuRate, canPay, onPay, onClear, customer, onCustomer, onClearCustomer }: {
   inSheet?: boolean; cart: Line[]; setQty: (id: string, q: number) => void; totals: ReturnType<typeof computeTotals>; ivuRate: number; canPay: boolean; onPay: (m: PayMethod) => void; onClear: () => void;
+  customer?: FoundCustomer | 'skip' | null; onCustomer: () => void; onClearCustomer: () => void;
 }) {
   return (
     <>
@@ -183,6 +198,15 @@ function CartPanel({ inSheet, cart, setQty, totals, ivuRate, canPay, onPay, onCl
         {inSheet ? <span /> : <h2 className="text-lg font-bold">Venta actual</h2>}
         {cart.length > 0 && <Button size="sm" variant="ghost" onClick={onClear} icon={<Trash2 className="size-4" />}>Vaciar</Button>}
       </div>
+      {customer !== undefined && (
+        <div className="mx-5 mb-2 flex items-center gap-2 rounded-xl bg-cal px-3 py-2 text-sm">
+          <UserRound className="size-4 shrink-0 text-ink-2" aria-hidden />
+          {customer && customer !== 'skip'
+            ? <><span className="min-w-0 flex-1 truncate font-semibold">{customerName(customer)}</span>
+                <button className="grid size-8 place-items-center rounded-lg hover:bg-cal-3" onClick={onClearCustomer} aria-label="Quitar cliente"><X className="size-4" /></button></>
+            : <><span className="flex-1 text-ink-2">Sin cliente</span><button className="font-semibold text-facade-deep" onClick={onCustomer}>Añadir cliente</button></>}
+        </div>
+      )}
       <ul className="min-h-0 flex-1 overflow-y-auto px-5">
         {cart.length === 0 && <li className="py-12 text-center text-ink-3">Toca un producto o escanéalo para empezar.</li>}
         {cart.map((l) => (
@@ -206,8 +230,8 @@ function CartPanel({ inSheet, cart, setQty, totals, ivuRate, canPay, onPay, onCl
           <div className="flex justify-between text-ink-2"><dt>IVU ({pct(ivuRate)})</dt><dd>{money(totals.ivu)}</dd></div>
           <div className="flex items-baseline justify-between pt-2"><dt className="text-lg font-bold">Total</dt><dd className="text-5xl leading-none font-bold tracking-[-0.02em]">{money(totals.total)}</dd></div>
         </dl>
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          {([['cash', 'Efectivo', Banknote], ['athmovil', 'ATH Móvil', Smartphone], ['card', 'Tarjeta', CreditCard]] as const).map(([m, label, Icon]) => (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          {([['cash', 'Efectivo', Banknote], ['athmovil', 'ATH Móvil', Smartphone]] as const).map(([m, label, Icon]) => (
             <button key={m} disabled={!canPay} onClick={() => onPay(m)}
               className="flex h-16 flex-col items-center justify-center gap-1 rounded-xl bg-adoquin text-sm font-semibold text-on-adoquin transition hover:bg-adoquin-deep active:scale-[0.98] disabled:opacity-45">
               <Icon className="size-5" />{label}

@@ -6,8 +6,6 @@ import { useActive } from '../lib/session';
 import { keyFingerprint } from '../lib/crypto';
 import { newTotpSecret, totpUri, verifyTotp } from '../lib/totp';
 import { biometricsAvailable, registerPasskey } from '../lib/webauthn';
-import { athConfigured } from '../lib/payments/athmovil';
-import { tapToPayAvailable } from '../lib/payments/stripeTerminal';
 import { emailBackendConfigured } from '../lib/notify';
 import { loadDemoData } from '../lib/setup';
 import { setPassword, validatePassword } from '../lib/auth';
@@ -97,8 +95,7 @@ export default function SettingsPage() {
 
       <Panel className="mt-5" title="Conexiones">
         <ul>
-          <Status ok={athConfigured()} label="ATH Móvil Business" hint={athConfigured() ? 'Cobro directo al teléfono del cliente; la confirmación se adjunta sola.' : 'Modo manual: el cajero escribe la referencia. Pon VITE_ATHM_PUBLIC_TOKEN para cobrar directo.'} />
-          <Status ok={tapToPayAvailable()} label="Tarjetas contactless (Stripe Terminal)" hint={tapToPayAvailable() ? 'Tap to Pay activo en este dispositivo.' : 'Se registra la autorización de una terminal externa. Tap to Pay funciona en la app instalada con el backend de Stripe.'} />
+          <Status ok label="Pagos: efectivo y ATH Móvil" hint="En ATH Móvil el cliente paga a la cuenta ATH Business de la tienda y el cajero escribe el número de referencia." />
           <Status ok={emailBackendConfigured()} label="Envío de correos" hint={emailBackendConfigured() ? 'Talonarios, cartas y reportes salen por email.' : 'Los correos quedan en “Correos enviados” hasta conectar Supabase.'} />
         </ul>
       </Panel>

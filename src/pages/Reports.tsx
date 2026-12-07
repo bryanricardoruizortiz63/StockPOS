@@ -62,7 +62,7 @@ export default function ReportsPage() {
 
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
             <Panel title="Por método de pago">
-              <ul className="p-5">{(['cash', 'athmovil', 'card'] as const).map((m) => {
+              <ul className="p-5">{(['cash', 'athmovil', ...(data.s.byMethod.card ? ['card' as const] : [])] as const).map((m) => {
                 const v = data.s.byMethod[m];
                 const p = data.s.total ? v / data.s.total : 0;
                 return (
@@ -162,7 +162,7 @@ function ExportButtons({ s, names, title }: { s: SalesSummary; names: Map<string
       } else {
         downloadBlob(await buildPdf({ title: 'Reporte de ventas', subtitle: title, storeName: store.name, doc, blocks: [
           { type: 'kv', heading: 'Resumen', rows: [['Ventas', money(s.total)], ['Transacciones', String(s.count)], ['Ticket promedio', money(s.average)], ['IVU cobrado', money(s.ivu)],
-            ['Efectivo', money(s.byMethod.cash)], ['ATH Móvil', money(s.byMethod.athmovil)], ['Tarjeta', money(s.byMethod.card)]] },
+            ['Efectivo', money(s.byMethod.cash)], ['ATH Móvil', money(s.byMethod.athmovil)], ...(s.byMethod.card ? [['Tarjeta', money(s.byMethod.card)] as [string, string]] : [])] },
           { type: 'table', heading: 'Por empleado', head: ['Empleado', 'Ventas', 'Total'], body: s.byEmployee.map((e) => [names.get(e.employeeId) ?? '', e.count, money(e.total)]) },
           { type: 'table', heading: 'Más vendidos', head: ['Producto', 'Unidades', 'Ingreso'], body: s.top.slice(0, 25).map((p) => [p.description, p.qty, money(p.revenue)]) },
         ] }), `ventas-${s.from}-a-${s.to}.pdf`);

@@ -30,9 +30,9 @@ npm run build
 |---|---|
 | **Inventario** | Escanear código de barras con la cámara (o escribirlo si falla), descripción, precio en el mercado (opcional), precio de venta, cantidad, categoría y foto (opcional). Entrada de mercancía. Funciona también con lectores USB/Bluetooth. |
 | **Alertas** | El admin fija el umbral general de la tienda, por categoría y por producto. Avisos cuando una venta deja un producto bajo. |
-| **Caja (POS)** | Carrito, subtotal, IVU configurable por tienda, total. Efectivo con cálculo de cambio y billetes rápidos. ATH Móvil y tarjeta. Cada venta resta del inventario. |
-| **Sin cobros duplicados** | Cada venta lleva una llave de idempotencia: el doble toque, un reintento de red o una recarga nunca crean una segunda venta ni un segundo cargo. Una confirmación de ATH Móvil o de tarjeta no se puede usar en dos ventas. |
-| **Turnos y cuadre** | El empleado abre turno con su fondo, y al cerrar cuenta el efectivo (con contador de billetes). Tarjetas y ATH se cuadran solos. Al cerrar, el admin recibe un reporte firmado con todas las transacciones y el inventario bajo. |
+| **Caja (POS)** | Carrito, subtotal, IVU configurable por tienda, total. Efectivo con cálculo de cambio y billetes rápidos. ATH Móvil con número de referencia. Cada venta resta del inventario. |
+| **Sin cobros duplicados** | Cada venta lleva una llave de idempotencia: el doble toque, un reintento de red o una recarga nunca crean una segunda venta ni un segundo cargo. Una referencia de ATH Móvil no se puede usar en dos ventas. |
+| **Turnos y cuadre** | El empleado abre turno con su fondo, y al cerrar cuenta el efectivo (con contador de billetes). ATH Móvil se cuadra solo. Al cerrar, el admin recibe un reporte firmado con todas las transacciones y el inventario bajo. |
 | **Ponches** | Sticker NFC (Android), QR fijo impreso o QR dinámico que cambia cada 30 s en una tablet del local (ideal para iPhone). Geocerca opcional. Cada ponche queda firmado y encadenado al anterior: si alguien lo altera, se detecta. Cada año la app pide guardar los ponches del año anterior en PDF y Excel. |
 | **Horarios** | Fijos o rotativos cada 2–6 semanas, para uno, varios o todos los empleados. Cada empleado ve el suyo. |
 | **Nómina** | Horas regulares y extra desde los ponches (reglas configurables: 8 h diarias / 40 h semanales, 1.5×). Paga por hora, extra y plan médico por empleado, editables en grupo. Seguro Social, Medicare, plan médico y deducciones propias (añadir, editar, quitar). Bonos por fecha. Talonarios firmados, enviados por email y descargables. |
@@ -50,8 +50,7 @@ La app funciona completa hoy en un solo dispositivo (los datos se guardan en el 
 |---|---|---|
 | **Sincronizar entre dispositivos** (empleado poncha en su teléfono, admin ve en el suyo) | Cada dispositivo tiene sus propios datos. | Crear un proyecto en Supabase y aplicar `supabase/migrations/0001_stockpos.sql`. Falta conectar la capa de datos de la app a Supabase (siguiente paso). |
 | **Emails** (talonarios, cartas, reportes de turno) | Se guardan en **Correos enviados** con su PDF; se pueden descargar o abrir en tu correo. | Desplegar `supabase/functions/send-email` con `RESEND_API_KEY` y `MAIL_FROM`, y poner `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. |
-| **ATH Móvil** | Modo manual: el cliente paga a la cuenta ATH Business y el cajero escribe la referencia. | Poner `VITE_ATHM_PUBLIC_TOKEN` (ATH Business). La app envía el cobro al teléfono del cliente y adjunta la referencia sola. **Verifica los endpoints de `src/lib/payments/athmovil.ts` con la documentación vigente de ATH Business antes de producción.** |
-| **Tarjetas contactless** | Se cobra en una terminal externa y se registra el número de autorización. | App nativa con Capacitor + plugin `@capacitor-community/stripe-terminal`, cuenta de Stripe, y desplegar `supabase/functions/stripe-terminal` con `STRIPE_SECRET_KEY`. Poner `VITE_STRIPE_TERMINAL_BACKEND`. |
+| **ATH Móvil** | El cliente paga a la cuenta ATH Business de la tienda y el cajero escribe el número de referencia. | Nada. |
 | **Face ID / huella** | Funciona en el navegador con passkeys (WebAuthn). | En la app nativa, instalar `@capgo/capacitor-native-biometric`. |
 | **NFC en iPhone** | iPhone usa el QR (Safari no lee NFC). | En la app nativa, un plugin NFC de Capacitor. |
 

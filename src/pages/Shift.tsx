@@ -86,11 +86,10 @@ function CloseShift({ shift, onClosed }: { shift: Shift; onClosed: (v: { shift: 
       <PageHeader title="Cerrar turno y cuadrar caja" description={`Abierto desde ${fmtDateTime(shift.openedAt)}.`} />
       <div className="grid gap-5 lg:grid-cols-[1fr_24rem]">
         <div className="flex flex-col gap-5">
-          <Panel className="grid grid-cols-2 gap-6 p-5 sm:grid-cols-4">
+          <Panel className="grid grid-cols-3 gap-6 p-5">
             <Stat label="Ventas" value={totals.sales.length} />
             <Stat label="Efectivo" value={money(totals.cashSales)} />
-            <Stat label="Tarjetas" value={money(totals.cardSales)} sub="Automático" />
-            <Stat label="ATH Móvil" value={money(totals.athSales)} sub="Automático" />
+            <Stat label="ATH Móvil" value={money(totals.athSales)} sub="Por referencia" />
           </Panel>
           <Panel title="Transacciones del turno">
             {totals.sales.length === 0 ? <p className="px-5 py-8 text-center text-ink-2">Aún no hay ventas en este turno.</p> : (

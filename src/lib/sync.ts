@@ -1,4 +1,5 @@
 import type { Table } from 'dexie';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { db, deleteFromServer, FROM_SERVER, setWriteListener } from './db';
 import { supabase } from './cloud';
 import { CLOUD, PROJECT_REF } from './config';
@@ -7,6 +8,8 @@ import { CLOUD, PROJECT_REF } from './config';
  * Sincronización local ↔ Supabase.
  * - Cada escritura local queda marcada `_dirty` (middleware en db.ts) y se sube en segundo plano.
  * - Se bajan los cambios del servidor por `updated_at`, sin pisar lo que aún no se subió.
+ * - Supabase Realtime avisa en cuanto cambia algo que este usuario puede ver, y se baja esa tabla al momento.
+ *   Una revisión completa cada 5 minutos cubre cualquier aviso perdido.
  * - La app sigue funcionando sin internet; al volver la conexión se pone al día.
  */
 
@@ -48,6 +51,7 @@ export const SPECS: Spec[] = [
   { local: 'punchCorrections', remote: 'punch_corrections', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.status) }), push: true },
   { local: 'timeOff', remote: 'time_off', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.status) }), push: true },
   { local: 'closures', remote: 'closures', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy), kind: s(r.kind) }), push: true },
+  { local: 'customers', remote: 'customers', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy) }), push: true },
   { local: 'notices', remote: 'notices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.userId), kind: s(r.forRole) }), push: true },
 ];
 
@@ -175,7 +179,50 @@ async function pullTable(sp: Spec) {
 let timer: ReturnType<typeof setInterval> | undefined;
 let pushSoon: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<void> | null = null;
+/** Algo se escribió mientras ya corría una vuelta: hay que dar otra al terminar. */
+let again = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
 let windowHooked = false;
+let channel: RealtimeChannel | undefined;
+const wanted = new Set<string>();
+let pullTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Baja solo las tablas que Realtime dijo que cambiaron (se agrupan los avisos de 300 ms). */
+function requestPull(remote: string) {
+  wanted.add(remote);
+  clearTimeout(pullTimer);
+  pullTimer = setTimeout(() => { void pullSome(); }, 300);
+}
+async function pullSome() {
+  while (running) await running.catch(() => {});
+  const list = SPECS.filter((sp) => wanted.has(sp.remote));
+  wanted.clear();
+  if (!list.length || !timer) return;
+  running = (async () => {
+    set({ running: true });
+    try {
+      for (const sp of list) await pullTable(sp);
+      set({ lastSync: Date.now(), online: true });
+    } catch (e) {
+      set({ error: e instanceof Error ? e.message : String(e) });
+    } finally {
+      set({ running: false });
+      running = null;
+      if (again) { again = false; void syncNow(); }
+    }
+  })();
+  await running;
+}
+
+function subscribeRealtime() {
+  if (channel) return;
+  let ch = supabase.channel('stockpos-sync');
+  for (const sp of SPECS) {
+    ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: sp.remote }, () => requestPull(sp.remote));
+  }
+  // Al conectarse (o reconectarse) se hace una vuelta completa por si se perdió algo mientras tanto.
+  channel = ch.subscribe((status) => { if (status === 'SUBSCRIBED' && timer) void syncNow(); });
+}
 
 async function countPending() {
   let n = tombstones().length;
@@ -189,7 +236,8 @@ async function countPending() {
 
 export function syncNow(): Promise<void> {
   if (!CLOUD) return Promise.resolve();
-  running ??= (async () => {
+  if (running) { again = true; return running; }
+  running = (async () => {
     set({ running: true });
     try {
       const { data } = await supabase.auth.getSession();
@@ -204,6 +252,9 @@ export function syncNow(): Promise<void> {
     } finally {
       set({ running: false, pending: await countPending().catch(() => state.pending) });
       running = null;
+      if (again) { again = false; void syncNow(); }
+      // Si algo falló, reintentar pronto en vez de esperar la revisión de 5 minutos.
+      else if (state.error || state.pending) { clearTimeout(retry); retry = setTimeout(() => { if (timer) void syncNow(); }, 15_000); }
     }
   })();
   return running;
@@ -227,13 +278,17 @@ export function startSync() {
     window.addEventListener('offline', () => set({ online: false }));
     document.addEventListener('visibilitychange', () => { if (timer && document.visibilityState === 'visible') void syncNow(); });
   }
-  timer = setInterval(() => { void syncNow(); }, 20_000);
+  timer = setInterval(() => { void syncNow(); }, 5 * 60_000);
   void syncNow();
+  subscribeRealtime();
 }
 
 export function stopSync() {
   clearInterval(timer);
   clearTimeout(pushSoon);
+  clearTimeout(pullTimer);
+  clearTimeout(retry);
   timer = undefined;
+  if (channel) { void supabase.removeChannel(channel); channel = undefined; }
   setWriteListener(() => {});
 }
