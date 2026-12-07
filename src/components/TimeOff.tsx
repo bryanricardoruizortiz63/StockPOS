@@ -151,10 +151,10 @@ function DecideTimeOff({ t, approve, name, onClose }: { t: TimeOff; approve: boo
       <p className="font-semibold">{name} · {REASON_LABEL[t.reason]}</p>
       <p className="num mb-3 text-ink-2">{describeTimeOff(t)}</p>
       {t.note && <p className="mb-3 rounded-xl bg-cal px-4 py-3 text-ink-2">“{t.note}”</p>}
-      {t.photo && (
-        <a href={t.photo} target="_blank" rel="noreferrer" className="mb-4 block overflow-hidden rounded-xl ring-1 ring-line">
-          <img src={t.photo} alt="Excusa médica" className="max-h-80 w-full bg-cal object-contain" />
-        </a>
+      {t.photo?.startsWith('data:image/') && (
+        <div className="mb-4 overflow-hidden rounded-xl ring-1 ring-line">
+          <img src={t.photo} alt="Excusa médica" className="max-h-[70dvh] w-full bg-cal object-contain" />
+        </div>
       )}
       {approve && (
         <div className="mb-4 rounded-xl bg-cal px-4 py-3">

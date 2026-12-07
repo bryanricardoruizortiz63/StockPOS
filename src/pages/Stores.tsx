@@ -206,7 +206,8 @@ function PunchSetup({ store, onClose }: { store: Store; onClose: () => void }) {
   function print() {
     const w = window.open('', '_blank', 'width=600,height=700');
     if (!w) return;
-    w.document.write(`<html><head><title>QR ponches ${live.name}</title></head><body style="font-family:sans-serif;text-align:center;padding:40px"><h1>Ponchar en ${live.name}</h1><img src="${qr}" style="width:320px"/><p>StockPOS › Ponchar › Escanear QR</p></body></html>`);
+    const name = live.name.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    w.document.write(`<html><head><title>QR ponches ${name}</title></head><body style="font-family:sans-serif;text-align:center;padding:40px"><h1>Ponchar en ${name}</h1><img src="${qr}" style="width:320px"/><p>StockPOS › Ponchar › Escanear QR</p></body></html>`);
     w.document.close(); w.focus(); w.print();
   }
 

@@ -70,7 +70,8 @@ export default function ProductPage() {
 
   async function doRestock() {
     const n = Number(restock);
-    if (!Number.isInteger(n) || n === 0) return toast('Escribe cuántas unidades entran (o negativo para sacar).', 'bad');
+    if (!Number.isInteger(n) || n === 0) return toast(isAdmin ? 'Escribe cuántas unidades entran (o negativo para sacar).' : 'Escribe cuántas unidades entran.', 'bad');
+    if (n < 0 && !isAdmin) return toast('Solo el administrador puede sacar unidades del inventario.', 'bad');
     try {
       await adjustStock(loaded!.id, n);
       setQuantity(String(Number(quantity) + n)); setRestock('');
@@ -123,7 +124,7 @@ export default function ProductPage() {
             <Input id="desc" value={description} onChange={(e) => setDescription(e.target.value)} required disabled={!canEditCore} />
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Precio de venta" htmlFor="sp"><MoneyInput id="sp" value={salePrice} onChange={setSalePrice} /></Field>
+            <Field label="Precio de venta" htmlFor="sp" hint={!canEditCore ? 'Solo el administrador cambia el precio.' : undefined}><MoneyInput id="sp" value={salePrice} onChange={setSalePrice} disabled={!canEditCore} /></Field>
             <Field label="Precio en el mercado" htmlFor="mp" optional hint="Referencia de lo que cuesta en otros sitios."><MoneyInput id="mp" value={marketPrice} onChange={setMarketPrice} /></Field>
           </div>
           <div className="grid gap-5 sm:grid-cols-3">
