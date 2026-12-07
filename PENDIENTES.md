@@ -1,5 +1,16 @@
 # Arreglos pendientes de StockPOS
 
+## Para después de que el comprador apruebe la prueba
+- **Mudar la web a Cloudflare Pages** (gratis y permite uso comercial; Vercel gratis no). Pasos:
+  - El dueño crea la cuenta de Cloudflare, conecta el repo de GitHub y, si quiere, un dominio propio.
+  - Añadir `public/_redirects` con `/* /index.html 200` para que las rutas abran al recargar. Compilar sin `BASE_PATH` (ruta `/`).
+  - Añadir la dirección nueva en Supabase › Authentication › URL Configuration.
+  - Avisar: cada persona entra de nuevo en la dirección nueva y reinstala la app. Antes, confirmar que nadie tiene ventas sin subir. Los admins registran otra vez Face ID o huella (van atados a la dirección); Authenticator sigue igual.
+  - Dejar GitHub Pages redirigiendo a la dirección nueva un tiempo, para que los QR de documentos ya emitidos sigan verificando.
+- **Correos con Resend:** guardar los secretos `RESEND_API_KEY` y `MAIL_FROM` en Supabase.
+
+**Ponche manual, página Más, categorías y escaneo continuo (7 dic 2026, publicado):** el empleado puede ponchar manual con razón si el QR o el sticker fallan (hora del servidor y aviso al admin); el botón Más abre una página propia; categorías como botones con "Añadir categoría"; no se puede empezar una venta sin turno de caja; escaneo continuo opcional en Vender e Inventario; inventario más cómodo en teléfono.
+
 **Parte 5 hecha (7 dic 2026):** puntos 16, 18 y 19. Firma del admin (dibujada o foto) en certificaciones y talonarios; el reporte de cierre lleva líneas de "Entregó el turno" y "Recibido por". Correos formales con diseño y sin montos. PIN de documentos por empleado: el talonario (PDF por correo y descargado por el empleado) se abre solo con el PIN; el admin lo baja sin PIN. La función `send-email` se desplegó por primera vez y ahora solo envía a usuarios de StockPOS. **Falta:** guardar en Supabase los secretos `RESEND_API_KEY` y `MAIL_FROM` para que los correos salgan de verdad. Además, cada venta guarda el nombre y teléfono del cliente (si los dio), visible en el turno, el cierre, los reportes y la ficha del cliente.
 
 **Parte 4 hecha (7 dic 2026):** puntos 13, 14 y 15 (opción gratis). Sincronización instantánea con Realtime, botón "Al día" quitado (solo sale un aviso si no hay internet o hay un error), registro de clientes en la caja y página Clientes con Excel, contactos .vcf para WhatsApp Business y botones de WhatsApp/Mensaje por cliente. También se quitó el pago con tarjeta: la caja cobra solo en efectivo y ATH Móvil con número de referencia (pedido del usuario). Promociones automáticas pagadas (Twilio, API de WhatsApp) y por correo quedan para más adelante si se piden.
