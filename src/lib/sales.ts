@@ -44,7 +44,7 @@ export interface CommitInput {
   tendered?: number;
   paymentRef?: string;
   cardLast4?: string;
-  customer?: { id: string; phone: string };
+  customer?: { id: string; phone: string; name?: string };
 }
 
 /**
@@ -100,6 +100,7 @@ export async function commitSale(input: CommitInput): Promise<{ sale: Sale; dupl
       day: dayKey(now),
       customerId: input.customer?.id,
       customerPhone: input.customer?.phone,
+      customerName: input.customer?.name,
     };
     await db.sales.add(sale);
     const attempt = await db.payments.get(input.idempotencyKey);

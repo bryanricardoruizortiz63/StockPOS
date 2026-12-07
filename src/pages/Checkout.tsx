@@ -21,7 +21,7 @@ const METHODS: { id: PayMethod; label: string; icon: typeof Banknote }[] = [
  */
 export function Checkout({ open, initialMethod = 'cash', onClose, store, shiftId, employeeId, items, totals, customer, onDone }: {
   open: boolean; initialMethod?: PayMethod; onClose: () => void; store: Store; shiftId: string; employeeId: string; items: SaleItem[]; totals: Totals;
-  customer?: { id: string; phone: string }; onDone: () => void;
+  customer?: { id: string; phone: string; name?: string }; onDone: () => void;
 }) {
   const cartSig = canonical(items.map((i) => [i.productId, i.qty, i.unitPrice]));
   const keyRef = useRef<{ sig: string; key: string } | null>(null);
@@ -77,6 +77,7 @@ export function Checkout({ open, initialMethod = 'cash', onClose, store, shiftId
         <div className="flex flex-col items-center py-4 text-center">
           <CheckCircle2 className="pop size-16 text-good" aria-hidden />
           <p className="num mt-3 text-ink-2">Total cobrado {money(done.total)}</p>
+          {done.customerName && <p className="mt-1 font-semibold">Cliente: {done.customerName}</p>}
           {done.method === 'cash' ? (
             <>
               <p className="mt-6 text-lg font-semibold">Cambio a devolver</p>

@@ -1,13 +1,17 @@
 import { db } from './db';
+import { saleCustomer } from './customers';
 import { createSignedDoc } from './docs';
 import { buildPdf, buildXlsx, type Block } from './exporters';
 import { lowStock } from './inventory';
 import { money } from './money';
 import { notify, queueMail } from './notify';
+import { formalMail } from './email';
+import { ensurePin } from './pins';
+import { signedByFor } from './signature';
 import { draftPayStub, saveIssuedStub, type PayStubDraft } from './payroll';
 import { punchesBetween, PUNCH_LABEL } from './timeclock';
 import { fmtDate, fmtDateTime, fmtTime, uid } from './util';
-import type { CertRequest, PayStub, Punch, Shift, SignedDoc, Store, User } from './types';
+import type { CertRequest, PayStub, Punch, Shift, SignedBy, SignedDoc, Store, User } from './types';
 
 const METHOD: Record<string, string> = { cash: 'Efectivo', athmovil: 'ATH Móvil', card: 'Tarjeta' };
 export const methodLabel = (m: string) => METHOD[m] ?? m;
@@ -46,6 +50,17 @@ export async function shiftTotals(shift: Shift) {
   };
 }
 
+/** Para queueMail: texto en `body` y versión con diseño en `html`. */
+const mailParts = (m: { text: string; html: string }) => ({ body: m.text, html: m.html });
+
+export function shiftReportPdf(shift: Shift, emp: User | undefined, t: Awaited<ReturnType<typeof shiftTotals>>, low: { description: string; quantity: number }[], store: Store | undefined, doc?: SignedDoc) {
+  return buildPdf({
+    title: 'Reporte de cierre de turno', subtitle: `${emp?.name ?? ''} · ${fmtDate(shift.closedAt ?? shift.openedAt)}`, storeName: store?.name,
+    blocks: shiftReportBlocks(shift, emp, t, low), doc,
+    signers: [{ name: emp?.name ?? 'Empleado', label: 'Entregó el turno' }, { name: 'Administración', label: 'Recibido por' }],
+  });
+}
+
 export function shiftReportBlocks(shift: Shift, emp: User | undefined, t: Awaited<ReturnType<typeof shiftTotals>>, low: { description: string; quantity: number }[]): Block[] {
   return [
     { type: 'kv', heading: 'Turno', rows: [
@@ -65,9 +80,9 @@ export function shiftReportBlocks(shift: Shift, emp: User | undefined, t: Awaite
       ['IVU cobrado', money(t.ivu)],
       ...(shift.notes ? [['Notas', shift.notes] as [string, string]] : []),
     ] },
-    { type: 'table', heading: 'Transacciones', head: ['Hora', 'Artículos', 'Método', 'Confirmación', 'Total'],
-      body: t.sales.map((s) => [fmtTime(s.createdAt), String(s.items.reduce((a, i) => a + i.qty, 0)), methodLabel(s.method), s.paymentRef ?? '—', money(s.total)]),
-      foot: ['', '', '', 'Total', money(t.sales.reduce((a, s) => a + s.total, 0))] },
+    { type: 'table', heading: 'Transacciones', head: ['Hora', 'Artículos', 'Cliente', 'Método', 'Confirmación', 'Total'],
+      body: t.sales.map((s) => [fmtTime(s.createdAt), String(s.items.reduce((a, i) => a + i.qty, 0)), saleCustomer(s) || '—', methodLabel(s.method), s.paymentRef ?? '—', money(s.total)]),
+      foot: ['', '', '', '', 'Total', money(t.sales.reduce((a, s) => a + s.total, 0))] },
     low.length
       ? { type: 'table', heading: 'Inventario bajo al cerrar', head: ['Producto', 'Quedan'], body: low.map((p) => [p.description, String(p.quantity)]) }
       : { type: 'text', heading: 'Inventario bajo al cerrar', text: 'Ningún producto bajo el umbral.' },
@@ -91,12 +106,16 @@ export async function closeShift(shift: Shift, store: Store, countedCash: number
   closed.reportDocId = doc.id;
   await db.shifts.put(closed);
 
-  const pdf = await buildPdf({ title: 'Reporte de cierre de turno', subtitle: `${emp?.name} · ${fmtDate(closed.closedAt!)}`, storeName: store.name, blocks: shiftReportBlocks(closed, emp, t, low), doc });
+  const pdf = await shiftReportPdf(closed, emp, t, low, store, doc);
   const diffTxt = closed.difference === 0 ? 'cuadró exacto' : `${closed.difference! > 0 ? 'sobrante' : 'faltante'} de ${money(Math.abs(closed.difference!))}`;
   for (const a of await admins()) {
     await queueMail({
-      to: a.email, subject: `Cierre de turno: ${emp?.name} — ${store.name}`,
-      body: `${emp?.name} cerró su turno en ${store.name}.\nVentas: ${t.sales.length} · Total ${money(t.cashSales + t.cardSales + t.athSales)}\nEfectivo: ${diffTxt}.\nProductos bajos: ${low.length}.\nEl reporte firmado va adjunto.`,
+      to: a.email, subject: `Cierre de turno — ${emp?.name ?? ''} — ${store.name}`,
+      ...mailParts(formalMail(store, {
+        toName: a.name,
+        paragraphs: [`Le informamos que ${emp?.name ?? 'un empleado'} cerró su turno en ${store.name} el ${fmtDateTime(closed.closedAt!)}.`, 'El reporte de cierre firmado, con el cuadre de caja y las transacciones, va adjunto a este correo y también está disponible en StockPOS › Cierres de turno.'],
+        action: { label: 'Ver el cierre en StockPOS', path: `turnos/${closed.id}` },
+      })),
       attachmentName: `cierre-${closed.id.slice(0, 8)}.pdf`, attachment: pdf, docId: doc.id,
     });
   }
@@ -121,32 +140,45 @@ export function payStubBlocks(stub: Pick<PayStub, 'periodStart' | 'periodEnd' | 
   ];
 }
 
-export async function issuePayroll(drafts: PayStubDraft[], store: Store) {
+export async function issuePayroll(drafts: PayStubDraft[], store: Store, by: User) {
   const users = await userMap();
+  const signedBy = await signedByFor(by);
   const issued: PayStub[] = [];
   for (const d of drafts) {
     const emp = users.get(d.employeeId);
     if (!emp) continue;
     const { bonusIds: _b, openPunches: _o, ...payload } = d;
     void _b; void _o;
-    const doc = await createSignedDoc('pay-stub', `Talonario · ${emp.name} · ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}`, payload, { storeId: store.id, employeeId: emp.id });
+    const doc = await createSignedDoc('pay-stub', `Talonario · ${emp.name} · ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}`, { ...payload, signedBy }, { storeId: store.id, employeeId: emp.id });
     const stub = await saveIssuedStub(d, doc.id);
     issued.push(stub);
-    const pdf = await buildPdf({ title: 'Talonario de pago', subtitle: `${emp.name} · ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}`, storeName: store.name, blocks: payStubBlocks(stub, emp), doc });
+    const pin = await ensurePin(emp.id);
+    const pdf = await buildPdf({ title: 'Talonario de pago', subtitle: `${emp.name} · ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}`, storeName: store.name, blocks: payStubBlocks(stub, emp), doc, signers: signersOf(signedBy), password: pin });
+    const period = `del ${fmtDate(d.periodStart, { dateStyle: 'long' })} al ${fmtDate(d.periodEnd, { dateStyle: 'long' })}`;
     await queueMail({
-      to: emp.email, subject: `Tu talonario de pago — ${fmtDate(d.periodEnd)}`,
-      body: `Hola ${emp.name.split(' ')[0]}:\n\nAdjunto tu talonario del ${fmtDate(d.periodStart)} al ${fmtDate(d.periodEnd)}. Neto: ${money(stub.net)}.\nTambién lo puedes ver y descargar en StockPOS > Mis documentos.\n\n${store.name}`,
+      to: emp.email, subject: `Talonario de pago disponible — ${store.name}`,
+      ...mailParts(formalMail(store, {
+        toName: emp.name,
+        paragraphs: [`Le informamos que su talonario de pago correspondiente al periodo ${period} está disponible.`, 'Lo encontrará adjunto a este correo y en StockPOS › Mis documentos.'],
+        note: 'Para abrir el documento adjunto necesitará su PIN de documentos, que puede ver en la aplicación StockPOS › Mis documentos. Por su seguridad, el PIN nunca se envía por correo.',
+        action: { label: 'Abrir Mis documentos', path: 'documentos' },
+      })),
       attachmentName: `talonario-${d.periodEnd}.pdf`, attachment: pdf, docId: doc.id,
     });
-    await notify({ forRole: 'employee', userId: emp.id, title: 'Nuevo talonario', body: `Periodo ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)} · Neto ${money(stub.net)}`, link: '/documentos' });
+    await notify({ forRole: 'employee', userId: emp.id, title: 'Talonario listo', body: `Periodo ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}. Ábrelo con tu PIN de documentos.`, link: '/documentos' });
   }
   return issued;
 }
 
-export async function payStubPdf(stub: PayStub) {
+const signersOf = (s?: SignedBy) => (s ? [{ name: s.name, title: s.title, image: s.image, label: 'Por el patrono' }] : [{ name: 'Firma del patrono' }]);
+
+/** PDF del talonario. Para el empleado sale protegido con su PIN de documentos; el admin lo baja sin PIN. */
+export async function payStubPdf(stub: PayStub, opts: { protect?: boolean } = { protect: true }) {
   const [emp, doc, store] = await Promise.all([db.users.get(stub.employeeId), db.docs.get(stub.docId), db.stores.get(stub.storeId)]);
   if (!emp) throw new Error('Empleado no encontrado');
-  return buildPdf({ title: 'Talonario de pago', subtitle: `${emp.name} · ${fmtDate(stub.periodStart)} – ${fmtDate(stub.periodEnd)}`, storeName: store?.name, blocks: payStubBlocks(stub, emp), doc });
+  const pin = opts.protect ? await ensurePin(emp.id) : undefined;
+  const signedBy = (doc?.payload as { signedBy?: SignedBy } | undefined)?.signedBy;
+  return buildPdf({ title: 'Talonario de pago', subtitle: `${emp.name} · ${fmtDate(stub.periodStart)} – ${fmtDate(stub.periodEnd)}`, storeName: store?.name, blocks: payStubBlocks(stub, emp), doc, signers: signersOf(signedBy), password: pin });
 }
 
 export { draftPayStub };
@@ -169,12 +201,16 @@ export async function approveCertification(req: CertRequest, admin: User) {
   if (!emp || !store) throw new Error('Datos incompletos');
   const annual = emp.hourlyRate * emp.weeklyHours * 52;
   const body = certText(emp, store, req, annual);
-  const doc = await createSignedDoc('certification', `Certificación de empleo · ${emp.name}`, { requestId: req.id, body, addressee: req.addressee, approvedBy: admin.id }, { storeId: store.id, employeeId: emp.id });
+  const doc = await createSignedDoc('certification', `Certificación de empleo · ${emp.name}`, { requestId: req.id, body, addressee: req.addressee, approvedBy: admin.id, signedBy: await signedByFor(admin) }, { storeId: store.id, employeeId: emp.id });
   await db.certRequests.update(req.id, { status: 'approved', decidedAt: Date.now(), docId: doc.id });
   const pdf = await certificationPdf(doc);
   await queueMail({
-    to: emp.email, subject: 'Tu certificación de empleo',
-    body: `Hola ${emp.name.split(' ')[0]}:\n\nTu solicitud fue aprobada. Adjunto la certificación de empleo firmada.\n\n${store.name}`,
+    to: emp.email, subject: `Certificación de empleo — ${store.name}`,
+    ...mailParts(formalMail(store, {
+      toName: emp.name,
+      paragraphs: ['Le informamos que su solicitud de certificación de empleo fue aprobada.', 'La certificación firmada va adjunta a este correo y también está disponible en StockPOS › Mis documentos. Incluye un código QR para que quien la reciba pueda verificar que es auténtica.'],
+      action: { label: 'Abrir Mis documentos', path: 'documentos' },
+    })),
     attachmentName: `certificacion-${emp.name.replace(/\s+/g, '-').toLowerCase()}.pdf`, attachment: pdf, docId: doc.id,
   });
   await notify({ forRole: 'employee', userId: emp.id, title: 'Certificación aprobada', body: 'Te la enviamos por email y está en Mis documentos.', link: '/documentos' });
@@ -182,12 +218,13 @@ export async function approveCertification(req: CertRequest, admin: User) {
 }
 
 export async function certificationPdf(doc: SignedDoc) {
-  const p = doc.payload as { body: string; addressee: string; approvedBy: string };
+  const p = doc.payload as { body: string; addressee: string; approvedBy: string; signedBy?: SignedBy };
   const [store, admin] = await Promise.all([doc.storeId ? db.stores.get(doc.storeId) : undefined, db.users.get(p.approvedBy)]);
   return buildPdf({
     title: 'Certificación de empleo', subtitle: fmtDate(doc.createdAt, { dateStyle: 'long' }), storeName: store?.name,
     blocks: [{ type: 'text', text: `${p.addressee || 'A quien pueda interesar'}:` }, { type: 'text', text: p.body }],
-    signatureLines: [`${admin?.name ?? 'Administrador'} · ${store?.name ?? ''}`], doc,
+    signers: [p.signedBy ? { name: p.signedBy.name, title: p.signedBy.title, image: p.signedBy.image, label: store?.name }
+      : { name: admin?.name ?? 'Administrador', title: admin?.position, label: store?.name }], doc,
   });
 }
 

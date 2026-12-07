@@ -14,7 +14,10 @@ export interface PdfSpec {
   storeName?: string;
   blocks: Block[];
   doc?: SignedDoc;
-  signatureLines?: string[];
+  /** Firmas al final: imagen (si la hay) sobre la línea, nombre y cargo debajo. */
+  signers?: { name: string; title?: string; image?: string; label?: string }[];
+  /** Protege el PDF: sin esta contraseña (el PIN del empleado) no se abre. */
+  password?: string;
 }
 
 const INK: [number, number, number] = [29, 36, 51];
@@ -36,7 +39,10 @@ export async function buildPdf(spec: PdfSpec): Promise<Blob> {
   const [{ jsPDF }, { default: autoTable }, QR] = await Promise.all([
     import('jspdf'), import('jspdf-autotable'), import('qrcode'),
   ]);
-  const pdf = new jsPDF({ unit: 'pt', format: 'letter' });
+  const pdf = new jsPDF({
+    unit: 'pt', format: 'letter',
+    ...(spec.password ? { encryption: { userPassword: spec.password, ownerPassword: crypto.randomUUID(), userPermissions: ['print', 'copy'] as ('print' | 'copy')[] } } : {}),
+  });
   const W = pdf.internal.pageSize.getWidth();
   const H = pdf.internal.pageSize.getHeight();
   const M = 48;
@@ -91,13 +97,25 @@ export async function buildPdf(spec: PdfSpec): Promise<Blob> {
     y = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24;
   }
 
-  if (spec.signatureLines?.length) {
-    if (y + 40 + spec.signatureLines.length * 56 > LIMIT) { pdf.addPage(); y = M; }
-    y += 40;
-    for (const s of spec.signatureLines) {
-      pdf.setDrawColor(...INK).line(M, y, M + 220, y);
-      pdf.setFont('helvetica', 'normal').setFontSize(10).text(s, M, y + 14);
-      y += 56;
+  if (spec.signers?.length) {
+    const need = 110;
+    if (y + need > LIMIT) { pdf.addPage(); y = M; }
+    y += 20;
+    for (const sg of spec.signers) {
+      if (y + need > LIMIT) { pdf.addPage(); y = M + 20; }
+      const lineY = y + 60;
+      if (sg.image) {
+        try {
+          const p = pdf.getImageProperties(sg.image);
+          const h = 52, w = Math.min(220, (p.width / p.height) * h);
+          pdf.addImage(sg.image, 'PNG', M + 4, lineY - h - 2, w, h);
+        } catch { /* imagen dañada: queda la línea en blanco */ }
+      }
+      pdf.setDrawColor(...INK).setLineWidth(0.75).line(M, lineY, M + 240, lineY);
+      pdf.setTextColor(...INK).setFont('helvetica', 'bold').setFontSize(10).text(sg.name, M, lineY + 14);
+      const sub = [sg.title, sg.label].filter(Boolean).join(' · ');
+      if (sub) pdf.setFont('helvetica', 'normal').setFontSize(9).text(sub, M, lineY + 27);
+      y = lineY + 44;
     }
   }
 

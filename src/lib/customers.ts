@@ -50,6 +50,10 @@ export async function registerCustomer(i: { storeId: string; storeName: string; 
   return { id: c.id, phone, firstName, lastName: c.lastName, promoOptIn: c.promoOptIn };
 }
 
+/** "Luis Ortiz · (787) 555-1234" para mostrar en una venta, o '' si no dio datos. */
+export const saleCustomer = (s: Pick<Sale, 'customerName' | 'customerPhone'>) =>
+  [s.customerName, s.customerPhone && fmtPhone(s.customerPhone)].filter(Boolean).join(' · ');
+
 export const canPromo = (c: Customer) => c.promoOptIn && !c.doNotContact;
 
 export interface CustomerStats { visits: number; total: number; last?: number }

@@ -178,7 +178,7 @@ export function PosPage() {
         <Checkout
           open={pay != null} initialMethod={pay ?? 'cash'} onClose={() => setPay(null)} store={store} shiftId={shift.id} employeeId={user.id}
           items={cart.map(({ stock: _s, ...l }) => { void _s; return l; })} totals={totals}
-          customer={customer && customer !== 'skip' ? { id: customer.id, phone: customer.phone } : undefined}
+          customer={customer && customer !== 'skip' ? { id: customer.id, phone: customer.phone, name: customerName(customer) } : undefined}
           onDone={() => { setCart([]); setCustomer(null); search.current?.focus(); }}
         />
       )}

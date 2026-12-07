@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { saleCustomer } from '../lib/customers';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Calculator, Download, LockKeyhole, Wallet } from 'lucide-react';
 import { useActive } from '../lib/session';
@@ -97,8 +98,11 @@ function CloseShift({ shift, onClosed }: { shift: Shift; onClosed: (v: { shift: 
                 {[...totals.sales].reverse().map((s) => (
                   <li key={s.id} className="num flex items-center gap-3 border-b border-line/60 px-5 py-2.5 text-[15px] last:border-0">
                     <span className="w-20 shrink-0 whitespace-nowrap text-ink-2">{fmtTime(s.createdAt)}</span>
-                    <span className="flex-1 truncate">{s.items.map((i) => `${i.qty}× ${i.description}`).join(', ')}</span>
-                    <span className="text-sm text-ink-2">{s.method === 'cash' ? 'Efectivo' : s.method === 'card' ? 'Tarjeta' : 'ATH'}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{s.items.map((i) => `${i.qty}× ${i.description}`).join(', ')}</span>
+                      {s.customerName && <span className="block truncate text-sm text-ink-2">{saleCustomer(s)}</span>}
+                    </span>
+                    <span className="text-sm text-ink-2">{s.method === 'cash' ? 'Efectivo' : s.method === 'card' ? 'Tarjeta' : `ATH${s.paymentRef ? ` · ${s.paymentRef}` : ''}`}</span>
                     <span className="w-20 text-right font-semibold">{money(s.total)}</span>
                   </li>
                 ))}

@@ -2,7 +2,7 @@ import Dexie, { type DBCore, type DBCoreMutateRequest, type Table } from 'dexie'
 import type {
   Store, User, Product, Sale, PaymentAttempt, Shift, Punch, Schedule, DeductionType,
   Bonus, PayStub, CertRequest, SignedDoc, OutboxMail, Notice, Setting, StockMove, StoreSecret, KioskDeviceRow, PunchCorrection,
-  TimeOff, Closure, Customer,
+  TimeOff, Closure, Customer, Signature, DocPin,
 } from './types';
 import { CLOUD, PROJECT_REF } from './config';
 
@@ -10,7 +10,7 @@ import { CLOUD, PROJECT_REF } from './config';
 export const SYNCED = new Set([
   'stores', 'storeSecrets', 'users', 'products', 'stockMoves', 'sales', 'payments', 'shifts', 'punches',
   'schedules', 'deductions', 'bonuses', 'payStubs', 'certRequests', 'docs', 'outbox', 'notices', 'settings', 'kioskDevices', 'punchCorrections',
-  'timeOff', 'closures', 'customers',
+  'timeOff', 'closures', 'customers', 'signatures', 'docPins',
 ]);
 
 /** Marca en un objeto que viene del servidor: se guarda limpio y no se vuelve a subir. */
@@ -83,6 +83,8 @@ export class StockDB extends Dexie {
   timeOff!: Table<TimeOff, string>;
   closures!: Table<Closure, string>;
   customers!: Table<Customer, string>;
+  signatures!: Table<Signature, string>;
+  docPins!: Table<DocPin, string>;
 
   constructor(name = 'stockpos') {
     super(name);
@@ -129,6 +131,7 @@ export class StockDB extends Dexie {
     this.version(4).stores({ punchCorrections: 'id, punchId, employeeId, status, createdAt, _dirty' });
     this.version(5).stores({ timeOff: 'id, employeeId, storeId, status, from, _dirty', closures: 'id, storeId, from, _dirty' });
     this.version(6).stores({ customers: 'id, storeId, [storeId+phone], _dirty', sales: 'id, storeId, shiftId, employeeId, day, createdAt, [storeId+day], paymentRef, customerPhone, _dirty' });
+    this.version(7).stores({ signatures: 'id, _dirty', docPins: 'id, _dirty' });
     this.use({ stack: 'dbcore', name: 'sync', create: syncMiddleware });
   }
 }

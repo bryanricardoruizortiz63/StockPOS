@@ -144,6 +144,8 @@ function EditCustomer({ c, onClose }: { c: Customer; onClose: () => void }) {
   const [promo, setPromo] = useState(c.promoOptIn);
   const [dnc, setDnc] = useState(!!c.doNotContact);
   const [notes, setNotes] = useState(c.notes ?? '');
+  const sales = useLiveQuery(() => db.sales.where('customerPhone').equals(c.phone).filter((x) => x.storeId === c.storeId).reverse().sortBy('createdAt'), [c.phone, c.storeId]) ?? [];
+  const names = useLiveQuery(async () => new Map((await db.users.toArray()).map((u) => [u.id, u.name])), []) ?? new Map<string, string>();
 
   async function save() {
     const ph = normPhone(phone);
@@ -177,6 +179,20 @@ function EditCustomer({ c, onClose }: { c: Customer; onClose: () => void }) {
           <Checkbox label="Pidió no recibir más (respondió BAJA)" checked={dnc} onChange={setDnc} />
         </div>
         <Field label="Notas" htmlFor="en" optional><Textarea id="en" maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <section>
+          <h3 className="mb-2 text-sm font-semibold">Compras ({sales.length})</h3>
+          {sales.length === 0 ? <p className="text-sm text-ink-2">Sin compras registradas.</p> : (
+            <ul className="max-h-72 overflow-y-auto rounded-xl bg-white ring-1 ring-line">{sales.map((x) => (
+              <li key={x.id} className="num flex items-center gap-3 border-b border-line/60 px-4 py-2.5 text-[15px] last:border-0">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate">{x.items.map((i) => `${i.qty}× ${i.description}`).join(', ')}</p>
+                  <p className="text-sm text-ink-2">{fmtDate(x.createdAt, { dateStyle: 'medium', timeStyle: 'short' })} · {x.method === 'cash' ? 'Efectivo' : x.method === 'athmovil' ? `ATH Móvil${x.paymentRef ? ` · ref. ${x.paymentRef}` : ''}` : 'Tarjeta'} · {names.get(x.employeeId) ?? ''}{x.status === 'voided' ? ' · anulada' : ''}</p>
+                </div>
+                <span className="font-semibold">{money(x.total)}</span>
+              </li>
+            ))}</ul>
+          )}
+        </section>
       </div>
     </Sheet>
   );

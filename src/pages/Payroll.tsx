@@ -28,7 +28,7 @@ export default function PayrollPage() {
 }
 
 function RunPayroll() {
-  const { store } = useActive();
+  const { store, user } = useActive();
   const toast = useToast();
   const [rules, setRules] = useState<PayrollRules | null>(null);
   const [period, setPeriod] = useState<[string, string] | null>(null);
@@ -52,7 +52,7 @@ function RunPayroll() {
     if (!list.length) return toast('No hay talonarios con pago en este periodo.', 'bad');
     if (!confirm(`Emitir ${list.length} talonarios firmados y enviarlos por email?`)) return;
     setBusy(true);
-    try { await issuePayroll(list, store); toast(`${list.length} talonarios emitidos`); setDrafts(null); }
+    try { await issuePayroll(list, store, user); toast(`${list.length} talonarios emitidos`); setDrafts(null); }
     catch (e) { toast(errMsg(e), 'bad'); } finally { setBusy(false); }
   }
   const name = new Map(emps.map((e) => [e.id, e.name]));
@@ -239,7 +239,7 @@ function History() {
           <li key={s.id} className="flex flex-wrap items-center gap-3 border-b border-line/60 px-5 py-3 last:border-0">
             <div className="min-w-0 flex-1"><p className="font-semibold">{data.names.get(s.employeeId)}</p><p className="num text-sm text-ink-2">{fmtDate(s.periodStart)} – {fmtDate(s.periodEnd)} · {(s.regularHours + s.overtimeHours).toFixed(2)} h</p></div>
             <span className="num font-bold">{money(s.net)}</span>
-            <Button size="sm" variant="ghost" icon={<Download className="size-4" />} onClick={async () => downloadBlob(await payStubPdf(s), `talonario-${s.periodEnd}.pdf`)}>PDF</Button>
+            <Button size="sm" variant="ghost" icon={<Download className="size-4" />} onClick={async () => downloadBlob(await payStubPdf(s, { protect: false }), `talonario-${s.periodEnd}.pdf`)}>PDF</Button>
           </li>
         ))}</ul>
       )}

@@ -52,6 +52,8 @@ export const SPECS: Spec[] = [
   { local: 'timeOff', remote: 'time_off', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.employeeId), kind: s(r.status) }), push: true },
   { local: 'closures', remote: 'closures', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy), kind: s(r.kind) }), push: true },
   { local: 'customers', remote: 'customers', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.createdBy) }), push: true },
+  { local: 'signatures', remote: 'signatures', key: 'id', cols: (r) => ({ user_id: s(r.id) }), push: true },
+  { local: 'docPins', remote: 'doc_pins', key: 'id', cols: (r) => ({ user_id: s(r.id) }), push: true },
   { local: 'notices', remote: 'notices', key: 'id', cols: (r) => ({ store_id: s(r.storeId), user_id: s(r.userId), kind: s(r.forRole) }), push: true },
 ];
 

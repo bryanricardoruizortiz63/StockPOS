@@ -259,4 +259,30 @@ describe('tiempo libre, feriados y horarios', () => {
     expect(toVcf([row], 'Colmado')).toContain('TEL;TYPE=CELL:+17875551234');
     expect(canPromo({ ...row, doNotContact: true })).toBe(false);
   });
+
+  it('talonario: correo formal sin montos, firma del admin y PDF protegido con el PIN', async () => {
+    const { store, admin } = await setup();
+    const { db } = await import('./db');
+    const { setActor } = await import('./actor');
+    const { issuePayroll } = await import('./flows');
+    const { draftPayStub } = await import('./payroll');
+    const emp: User = { ...admin, id: 'emp2', name: 'Juan Pérez', email: 'juan@x.pr', role: 'employee', hourlyRate: 1000, deductionIds: [] };
+    await db.users.add(emp);
+    await db.signatures.put({ id: admin.id, userId: admin.id, image: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', name: admin.name, title: 'Dueña', updatedAt: 0 });
+    setActor(admin.id);
+    const d = await draftPayStub(emp, store.id, '2026-12-06', '2026-12-12');
+    await issuePayroll([d], store, admin);
+    const mail = (await db.outbox.toArray()).find((m) => m.to === 'juan@x.pr')!;
+    expect(mail.body).toContain('Estimado(a) Juan Pérez:');
+    expect(mail.body).not.toMatch(/\$\s?\d/);
+    expect(mail.body).toContain('PIN');
+    expect(mail.html).toContain('<table');
+    const pin = (await db.docPins.get('emp2'))!.pin;
+    expect(pin).toMatch(/^\d{6}$/);
+    expect(mail.body).not.toContain(pin);
+    const bytes = new TextDecoder('latin1').decode(await mail.attachment!.arrayBuffer());
+    expect(bytes).toContain('/Encrypt');
+    const doc = (await db.docs.toArray()).find((x) => x.kind === 'pay-stub')!;
+    expect((doc.payload as { signedBy?: { title?: string } }).signedBy?.title).toBe('Dueña');
+  });
 });

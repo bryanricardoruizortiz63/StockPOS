@@ -17,6 +17,7 @@ import { devicePasskeys, saveDevicePasskeys } from '../lib/webauthn';
 import { Button, Field, Input, PasswordInput, PageHeader, Panel, Sheet } from '../components/ui';
 import { errMsg, useToast } from '../components/toast';
 import { TimePrefsPanel } from '../components/TimePrefs';
+import { SignaturePanel } from '../components/SignaturePanel';
 
 function Status({ ok, label, hint }: { ok: boolean; label: string; hint: string }) {
   return (
@@ -93,6 +94,7 @@ export default function SettingsPage() {
         </ul>
       </Panel>
 
+      <SignaturePanel />
       <Panel className="mt-5" title="Conexiones">
         <ul>
           <Status ok label="Pagos: efectivo y ATH Móvil" hint="En ATH Móvil el cliente paga a la cuenta ATH Business de la tienda y el cajero escribe el número de referencia." />
@@ -100,7 +102,7 @@ export default function SettingsPage() {
         </ul>
       </Panel>
 
-      <Panel className="mt-5" title="Firma de documentos">
+      <Panel className="mt-5" title="Firma digital (verificación)">
         <p className="px-5 py-4 text-ink-2">Talonarios, cartas, reportes y ponches se firman con la llave <b className="num text-ink">{fp}</b>. Cualquiera puede comprobarlos en Verificar documento con el código impreso.</p>
       </Panel>
 

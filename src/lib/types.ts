@@ -109,6 +109,8 @@ export interface Sale {
   /** Cliente registrado en la caja (si dio sus datos). */
   customerId?: string;
   customerPhone?: string;
+  /** Nombre del cliente al momento de la venta (para verlo en el turno y los reportes). */
+  customerName?: string;
 }
 
 /** Cliente registrado en la caja. El teléfono (10 dígitos) es único por tienda. */
@@ -316,6 +318,8 @@ export interface OutboxMail {
   to: string;
   subject: string;
   body: string;
+  /** Versión HTML con el diseño de la tienda (el texto queda para clientes de correo simples). */
+  html?: string;
   attachmentName?: string;
   attachment?: Blob;
   docId?: string;
@@ -369,3 +373,19 @@ export interface PunchCorrection {
   decidedBy?: string;
   decisionNote?: string;
 }
+
+/** Firma del administrador (dibujada o subida). Solo la ven los administradores. */
+export interface Signature {
+  id: string; // = id del admin
+  userId: string;
+  image: string; // PNG data URL con fondo transparente
+  name: string;
+  title?: string; // cargo: "Gerente", "Dueño"
+  updatedAt: number;
+}
+
+/** Quién firmó un documento; se guarda dentro del documento al aprobarlo. */
+export interface SignedBy { userId: string; name: string; title?: string; image?: string; at: number }
+
+/** PIN para abrir los talonarios (uno fijo por empleado). */
+export interface DocPin { id: string; employeeId: string; pin: string; updatedAt: number; setBy?: string }

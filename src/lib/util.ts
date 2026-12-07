@@ -1,7 +1,7 @@
 export const uid = () => crypto.randomUUID();
 
 /** URL absoluta dentro de la app (respeta el subdirectorio de GitHub Pages). */
-export const appUrl = (path = '') => `${location.origin}${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
+export const appUrl = (path = '') => `${typeof location === 'undefined' ? '' : location.origin}${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 export const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, '')}`;
 
 export const DEFAULT_TZ = 'America/Puerto_Rico';
