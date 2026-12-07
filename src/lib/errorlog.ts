@@ -95,7 +95,9 @@ export function reportError(kind: ErrorKind, err: unknown, where?: string) {
   try {
     const e = err instanceof Error ? err : null;
     const raw = e ? `${e.name && e.name !== 'Error' ? `${e.name}: ` : ''}${e.message}`
-      : typeof err === 'string' ? err : (() => { try { return JSON.stringify(err); } catch { return String(err); } })();
+      : typeof err === 'string' ? err
+      : err && typeof err === 'object' && 'message' in err ? `${String((err as { code?: unknown }).code ?? '')} ${String((err as { message: unknown }).message)}`.trim()
+      : (() => { try { return JSON.stringify(err); } catch { return String(err); } })();
     const stack = e?.stack ?? '';
     if (!raw || ignorable(e?.message ?? raw, stack)) return;
     const message = scrub(`${where ? `${where}: ` : ''}${raw}`).slice(0, 500);

@@ -207,7 +207,7 @@ async function pullSome() {
       for (const sp of list) await pullTable(sp);
       set({ lastSync: Date.now(), online: true });
     } catch (e) {
-      set({ error: e instanceof Error ? e.message : String(e) });
+      set({ error: errText(e) });
     } finally {
       set({ running: false });
       running = null;
@@ -227,6 +227,12 @@ function subscribeRealtime() {
   channel = ch.subscribe((status) => { if (status === 'SUBSCRIBED' && timer) void syncNow(); });
 }
 
+/** Texto de un error: los de Supabase son objetos con `message`, no instancias de Error. */
+const errText = (e: unknown) => (e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e));
+
+/** Cuántos cambios de este equipo faltan por subir. */
+export function pendingChanges() { return countPending(); }
+
 async function countPending() {
   let n = tombstones().length;
   for (const sp of SPECS) {
@@ -235,6 +241,15 @@ async function countPending() {
     n += sp.only ? (await rows.toArray()).filter(sp.only).length : await rows.count();
   }
   return n;
+}
+
+/** Para cerrar sesión: espera la vuelta en curso (pudo empezar sin internet) y solo sube lo pendiente. */
+export async function pushPending(): Promise<void> {
+  while (running) await running.catch(() => {});
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return;
+  for (const sp of SPECS) if (sp.push) await pushTable(sp);
+  await pushTombstones();
 }
 
 export function syncNow(): Promise<void> {
@@ -252,7 +267,7 @@ export function syncNow(): Promise<void> {
       set({ lastSync: Date.now(), error: failures ? `${failures} cambios no se pudieron subir` : undefined, online: true });
     } catch (e) {
       if (typeof navigator === 'undefined' || navigator.onLine) reportError('sync', e, 'sincronizar');
-      set({ error: e instanceof Error ? e.message : String(e), online: typeof navigator === 'undefined' || navigator.onLine });
+      set({ error: errText(e), online: typeof navigator === 'undefined' || navigator.onLine });
     } finally {
       set({ running: false, pending: await countPending().catch(() => state.pending) });
       running = null;
