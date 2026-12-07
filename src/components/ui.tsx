@@ -117,7 +117,7 @@ export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 }
 
 /** Entrada de dinero: el usuario escribe dólares; el valor es en centavos. */
-export function MoneyInput({ value, onChange, id, placeholder = '0.00', autoFocus, className }: { value: number | undefined; onChange: (c: number | undefined) => void; id?: string; placeholder?: string; autoFocus?: boolean; className?: string }) {
+export function MoneyInput({ value, onChange, id, placeholder = '0.00', autoFocus, className, disabled }: { value: number | undefined; onChange: (c: number | undefined) => void; id?: string; placeholder?: string; autoFocus?: boolean; className?: string; disabled?: boolean }) {
   const [text, setText] = useState(value != null ? (value / 100).toFixed(2) : '');
   const last = useRef(value);
   useEffect(() => {
@@ -127,7 +127,7 @@ export function MoneyInput({ value, onChange, id, placeholder = '0.00', autoFocu
     <div className="relative">
       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">$</span>
       <Input
-        id={id} inputMode="decimal" autoComplete="off" autoFocus={autoFocus} placeholder={placeholder}
+        id={id} inputMode="decimal" autoComplete="off" autoFocus={autoFocus} placeholder={placeholder} disabled={disabled}
         className={clsx('num pl-7', className)} value={text}
         onChange={(e) => {
           const t = e.target.value.replace(/[^0-9.]/g, '');
