@@ -8,6 +8,11 @@
   - Avisar: cada persona entra de nuevo en la dirección nueva y reinstala la app. Antes, confirmar que nadie tiene ventas sin subir. Los admins registran otra vez Face ID o huella (van atados a la dirección); Authenticator sigue igual.
   - Dejar GitHub Pages redirigiendo a la dirección nueva un tiempo, para que los QR de documentos ya emitidos sigan verificando.
 - **Correos con Resend:** guardar los secretos `RESEND_API_KEY` y `MAIL_FROM` en Supabase.
+- **Apps de Android e iPhone con Capacitor** (ya instalado: `capacitor.config.ts`, id `com.stockpos.app`):
+  - Añadir los proyectos `android/` e `ios/`; NFC nativo (para ponchar con sticker en iPhone), escáner nativo, Face ID/huella nativo (ya está el código) y notificaciones push.
+  - **Android primero:** compilación automática del APK en GitHub Actions. Se puede instalar el APK directo (gratis) o publicar en Google Play ($25 una sola vez).
+  - **iPhone después:** TestFlight o distribución privada (Apple Business Manager). Ambas requieren Apple Developer ($99 al año) y compilar en Mac con Xcode o en un servicio con Mac (GitHub Actions macOS, Codemagic). Mientras tanto, en iPhone se usa la app web instalada en la pantalla de inicio (gratis; sin NFC).
+  - Decidir cómo llegan las actualizaciones (revisión de tienda o actualización en vivo) y revisar las reglas de pagos de Apple y Google si StockPOS se vende por suscripción.
 
 **Ponche manual, página Más, categorías y escaneo continuo (7 dic 2026, publicado):** el empleado puede ponchar manual con razón si el QR o el sticker fallan (hora del servidor y aviso al admin); el botón Más abre una página propia; categorías como botones con "Añadir categoría"; no se puede empezar una venta sin turno de caja; escaneo continuo opcional en Vender e Inventario; inventario más cómodo en teléfono.
 
