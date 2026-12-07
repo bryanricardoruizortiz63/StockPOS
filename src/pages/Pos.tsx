@@ -49,17 +49,27 @@ export function PosPage() {
       .sort((a, b) => a.description.localeCompare(b.description, 'es'));
   }, [products, q, cat]);
 
-  const add = useCallback((p: Product) => {
-    if (p.salePrice <= 0) return toast(`"${p.description}" no tiene precio de venta.`, 'bad');
-    setCart((c) => {
-      const i = c.findIndex((l) => l.productId === p.id);
-      const inCart = i >= 0 ? c[i].qty : 0;
-      if (inCart + 1 > p.quantity) { toast(`Solo hay ${p.quantity} de "${p.description}".`, 'bad'); return c; }
-      if (i >= 0) return c.map((l, j) => (j === i ? { ...l, qty: l.qty + 1, stock: p.quantity } : l));
-      return [...c, { productId: p.id, description: p.description, barcode: p.barcode, qty: 1, unitPrice: p.salePrice, stock: p.quantity }];
-    });
+  // Sin caja abierta no se empieza una venta: ni tocar productos ni escanear.
+  const closed = shift === null;
+  const NEED_SHIFT = 'Abre tu turno de caja para empezar a vender.';
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
+
+  /** Añade una unidad. Devuelve el resultado para el lector continuo; con `quiet` no muestra aviso. */
+  const add = useCallback((p: Product, quiet = false): { ok: boolean; text: string } => {
+    const fail = (text: string) => { if (!quiet) toast(text, 'bad'); return { ok: false, text }; };
+    if (closed) return fail(NEED_SHIFT);
+    if (p.salePrice <= 0) return fail(`"${p.description}" no tiene precio de venta.`);
+    const inCart = cartRef.current.find((l) => l.productId === p.id)?.qty ?? 0;
+    if (inCart + 1 > p.quantity) return fail(p.quantity <= 0 ? `"${p.description}" está agotado.` : `Solo hay ${p.quantity} de "${p.description}".`);
+    const next = cartRef.current.some((l) => l.productId === p.id)
+      ? cartRef.current.map((l) => (l.productId === p.id ? { ...l, qty: l.qty + 1, stock: p.quantity } : l))
+      : [...cartRef.current, { productId: p.id, description: p.description, barcode: p.barcode, qty: 1, unitPrice: p.salePrice, stock: p.quantity }];
+    cartRef.current = next;
+    setCart(next);
     navigator.vibrate?.(15);
-  }, [toast]);
+    return { ok: true, text: `${p.description} · ${inCart + 1} en la venta` };
+  }, [toast, closed]);
 
   const byBarcode = useCallback((code: string) => {
     const p = products.find((x) => x.barcode === code.trim());
@@ -67,10 +77,21 @@ export function PosPage() {
     return false;
   }, [products, add]);
 
-  const onScan = useCallback((code: string) => {
-    setScan(false);
-    if (!byBarcode(code)) toast(`No hay producto con el código ${code}. Añádelo en Inventario.`, 'bad');
-  }, [byBarcode, toast]);
+  const onScan = useCallback((code: string, continuous: boolean) => {
+    if (!continuous) setScan(false);
+    const p = products.find((x) => x.barcode === code.trim());
+    if (!p) {
+      const text = `No hay producto con el código ${code}. Añádelo en Inventario.`;
+      if (!continuous) toast(text, 'bad');
+      return { ok: false, text };
+    }
+    return add(p, continuous);
+  }, [products, add, toast]);
+
+  function openScanner() {
+    if (closed) return toast(NEED_SHIFT, 'bad');
+    setScan(true);
+  }
 
   const setQty = (id: string, qty: number) => setCart((c) => c.flatMap((l) => (l.productId !== id ? [l] : qty <= 0 ? [] : [{ ...l, qty: Math.min(qty, l.stock) }])));
   const totals = computeTotals(cart, store.ivuRate);
@@ -89,7 +110,7 @@ export function PosPage() {
         {shift === null ? <OpenShiftBanner /> : null}
         <form
           className="flex gap-2"
-          onSubmit={(e) => { e.preventDefault(); if (q.trim() && byBarcode(q)) setQ(''); else if (shown.length === 1) { add(shown[0]); setQ(''); } }}
+          onSubmit={(e) => { e.preventDefault(); if (closed) { toast(NEED_SHIFT, 'bad'); return; } if (q.trim() && byBarcode(q)) setQ(''); else if (shown.length === 1) { add(shown[0]); setQ(''); } }}
         >
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-ink-3" aria-hidden />
@@ -100,7 +121,7 @@ export function PosPage() {
               className="h-12 w-full rounded-xl bg-white pr-3 pl-11 text-base ring-1 ring-line placeholder:text-ink-3 focus:ring-2 focus:ring-facade-deep focus:outline-none"
             />
           </div>
-          <Button type="button" size="lg" className="h-12 px-4" onClick={() => setScan(true)} icon={<ScanBarcode className="size-5" />}><span className="hidden sm:inline">Escanear</span></Button>
+          <Button type="button" size="lg" className="h-12 px-4" onClick={openScanner} icon={<ScanBarcode className="size-5" />}><span className="hidden sm:inline">Escanear</span></Button>
         </form>
 
         {categories.length > 0 && (
@@ -124,7 +145,7 @@ export function PosPage() {
         ) : shown.length === 0 ? (
           <p className="mt-10 text-center text-ink-2">Nada coincide con “{q}”.</p>
         ) : (
-          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          <ul className={clsx('mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4', closed && 'opacity-55 grayscale-[40%]')} aria-disabled={closed || undefined}>
             {shown.map((p) => {
               const inCart = cart.find((l) => l.productId === p.id)?.qty ?? 0;
               const out = p.quantity <= 0;
@@ -173,7 +194,7 @@ export function PosPage() {
       <Sheet open={cartOpen} onClose={() => setCartOpen(false)} title="Venta actual">
         <div className="-mx-5 -my-5 flex max-h-[75dvh] flex-col">{cloneCart(true)}</div>
       </Sheet>
-      <Scanner open={scan} onClose={() => setScan(false)} onResult={onScan} title="Escanear producto" />
+      <Scanner open={scan} onClose={() => setScan(false)} onResult={onScan} title="Escanear producto" continuousKey="venta" />
       {shift && (
         <Checkout
           open={pay != null} initialMethod={pay ?? 'cash'} onClose={() => setPay(null)} store={store} shiftId={shift.id} employeeId={user.id}
@@ -252,7 +273,7 @@ function OpenShiftBanner() {
   return (
     <div className="mb-4">
       <Banner tone="warn" icon={<Wallet className="size-5 shrink-0" />} action={<Button size="sm" onClick={() => setOpen(true)}>Abrir turno</Button>}>
-        Abre tu turno con el fondo de caja para poder cobrar.
+        Para empezar a vender, abre tu turno de caja con el fondo inicial.
       </Banner>
       <Sheet open={open} onClose={() => setOpen(false)} title="Abrir turno"
         footer={<Button className="w-full" size="lg" busy={busy} disabled={cash == null} onClick={async () => {

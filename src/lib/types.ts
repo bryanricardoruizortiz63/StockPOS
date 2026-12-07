@@ -166,7 +166,7 @@ export interface Shift {
 
 /** Entrada, salida, salida a break y regreso de break. */
 export type PunchType = 'in' | 'out' | 'break-start' | 'break-end';
-export type PunchMethod = 'nfc' | 'qr' | 'kiosk' | 'tablet' | 'manual';
+export type PunchMethod = 'nfc' | 'qr' | 'kiosk' | 'tablet' | 'manual' | 'self-manual';
 export interface Punch {
   id: string;
   seq: number;

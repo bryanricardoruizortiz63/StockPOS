@@ -15,7 +15,7 @@ import type { CertRequest, PayStub, Punch, Shift, SignedBy, SignedDoc, Store, Us
 
 const METHOD: Record<string, string> = { cash: 'Efectivo', athmovil: 'ATH Móvil', card: 'Tarjeta' };
 export const methodLabel = (m: string) => METHOD[m] ?? m;
-const PUNCH_METHOD: Record<string, string> = { nfc: 'Sticker NFC', qr: 'QR del local', kiosk: 'QR dinámico', tablet: 'En la tableta', manual: 'Manual (admin)' };
+const PUNCH_METHOD: Record<string, string> = { nfc: 'Sticker NFC', qr: 'QR del local', kiosk: 'QR dinámico', tablet: 'En la tableta', manual: 'Manual (admin)', 'self-manual': 'Manual (empleado)' };
 export const punchMethodLabel = (m: string) => PUNCH_METHOD[m] ?? m;
 
 async function admins() {
