@@ -29,6 +29,6 @@
 - **Productos:** las fotos tienen que ser imágenes, y el empleado solo puede cambiar categoría, foto y precio de mercado.
 - Se borró la función vieja de tarjeta (`stripe-terminal`), que no estaba publicada.
 
-**Pendiente del dueño, en el panel de Supabase:**
-- Apagar los registros públicos en Authentication › Sign In / Providers.
-- Activar "Leaked password protection" en Authentication › Passwords. Revisa las contraseñas contra la base de datos de contraseñas filtradas de HaveIBeenPwned.
+**Panel de Supabase:**
+- Hecho: los registros públicos están apagados (Authentication › Sign In / Providers).
+- Para después: "Prevent use of leaked passwords" (Authentication › Attack Protection) compara las contraseñas con la lista de contraseñas filtradas de HaveIBeenPwned. Solo está en el plan Pro, así que queda para cuando el comprador apruebe.
