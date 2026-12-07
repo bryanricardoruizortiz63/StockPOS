@@ -8,6 +8,12 @@
         "value": "helvetica",
         "createdAt": "2026-12-07T13:28:30.144Z",
         "reason": "Claude: HTML email templates need web-safe fonts; the PDFs also use Helvetica (jsPDF built-in)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "helvetica",
+        "createdAt": "2026-12-07T14:40:06.137Z",
+        "reason": "Claude: HTML email needs a web-safe font; PDFs use jsPDF's built-in Helvetica"
       }
     ]
   }

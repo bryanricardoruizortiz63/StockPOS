@@ -48,7 +48,7 @@ export function formalMail(store: Pick<Store, 'name' | 'address' | 'color'>, m: 
 <tr><td style="padding:28px 28px 8px;font-size:16px;line-height:1.55">
   <p style="margin:0 0 16px">${esc(greeting)}</p>
   ${m.paragraphs.map((p) => `<p style="margin:0 0 16px">${esc(p)}</p>`).join('\n  ')}
-  ${m.note ? `<p style="margin:0 0 16px;padding:12px 16px;background:#f6f4ef;border-left:4px solid ${accent};border-radius:6px">${esc(m.note)}</p>` : ''}
+  ${m.note ? `<p style="margin:0 0 16px;padding:12px 16px;background:#f6f4ef;border:1px solid #e3dfd6;border-radius:10px">${esc(m.note)}</p>` : ''}
   ${m.action ? `<p style="margin:8px 0 24px"><a href="${appUrl(m.action.path)}" style="display:inline-block;background:#2b3a52;color:#f6f4ef;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px">${esc(m.action.label)}</a></p>` : ''}
   <p style="margin:0">Cordialmente,</p>
   <p style="margin:4px 0 0;font-weight:bold">${esc(store.name)}</p>
