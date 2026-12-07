@@ -8,6 +8,7 @@
   - Avisar: cada persona entra de nuevo en la dirección nueva y reinstala la app. Antes, confirmar que nadie tiene ventas sin subir. Los admins registran otra vez Face ID o huella (van atados a la dirección); Authenticator sigue igual.
   - Dejar GitHub Pages redirigiendo a la dirección nueva un tiempo, para que los QR de documentos ya emitidos sigan verificando.
 - **Correos con Resend:** guardar los secretos `RESEND_API_KEY` y `MAIL_FROM` en Supabase.
+- **Contraseñas filtradas:** si pasan al plan Pro de Supabase, activar "Prevent use of leaked passwords" en Authentication › Attack Protection. En el plan gratis no está disponible.
 - **Apps de Android e iPhone con Capacitor** (ya instalado: `capacitor.config.ts`, id `com.stockpos.app`):
   - Añadir los proyectos `android/` e `ios/`; NFC nativo (para ponchar con sticker en iPhone), escáner nativo, Face ID/huella nativo (ya está el código) y notificaciones push.
   - **Android primero:** compilación automática del APK en GitHub Actions. Se puede instalar el APK directo (gratis) o publicar en Google Play ($25 una sola vez).

@@ -9,6 +9,7 @@ import { supabase, licenseStatus, type License } from './cloud';
 import { cloudSignOut, currentAal, loadProfile, mfaDoneToday } from './cloudAuth';
 import { startSync, syncNow } from './sync';
 import { DEFAULT_TZ, setTimePrefs } from './util';
+import { setErrorContext } from './errorlog';
 
 interface SessionValue {
   ready: boolean;
@@ -89,6 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (store) document.documentElement.dataset.facade = store.color;
+    setErrorContext({ storeId: store?.id });
   }, [store]);
 
   const signOut = useCallback(async () => {

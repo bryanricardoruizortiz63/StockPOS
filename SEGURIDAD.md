@@ -29,6 +29,24 @@
 - **Productos:** las fotos tienen que ser imágenes, y el empleado solo puede cambiar categoría, foto y precio de mercado.
 - Se borró la función vieja de tarjeta (`stripe-terminal`), que no estaba publicada.
 
-**Pendiente del dueño, en el panel de Supabase:**
-- Apagar los registros públicos en Authentication › Sign In / Providers.
-- Activar "Leaked password protection" en Authentication › Passwords. Revisa las contraseñas contra la base de datos de contraseñas filtradas de HaveIBeenPwned.
+**Panel de Supabase:**
+- Hecho: los registros públicos están apagados (Authentication › Sign In / Providers).
+- Para después: "Prevent use of leaked passwords" (Authentication › Attack Protection) compara las contraseñas con la lista de contraseñas filtradas de HaveIBeenPwned. Solo está en el plan Pro, así que queda para cuando el comprador apruebe.
+
+## Registro de errores (solo para el proveedor)
+
+La app anota sus propias fallas en el servidor:
+- errores de pantalla y errores que nadie atrapó
+- cambios que el servidor rechazó al sincronizar (por ejemplo, una venta hecha sin internet que no pasó la validación)
+- funciones del servidor que respondieron con error 500
+
+**Dónde verlo:** panel de Supabase › Table Editor › schema `private` › `errores`. Lo más reciente sale primero, con cuántas veces pasó, a cuántas personas, la pantalla, la tienda, el navegador y la versión. Para marcar uno como arreglado, en `app_errors` pon `resolved` en `true`; si vuelve a pasar, se reabre solo.
+
+**Por qué no compromete nada:**
+- Las tiendas y los empleados solo pueden **mandar** errores (`log_app_error`). Nadie de la app puede leerlos; la tabla no está en la API.
+- No se guardan nombres, correos, teléfonos, montos, tokens, llaves ni parámetros de direcciones. Se borran en el teléfono y otra vez en el servidor.
+- El rol y la tienda los decide el servidor; una tienda inventada se descarta.
+- Hay límites para que nadie lo llene: 30 envíos por persona cada 10 minutos, 60 entre todos los que no han entrado, 500 errores distintos sin sesión y 5,000 en total. El mismo error se agrupa y solo se cuenta.
+- Se borran solos a los 90 días.
+
+La versión publicada sale al final de la página "Más" para saber de qué versión es cada error.

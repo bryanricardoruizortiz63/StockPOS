@@ -2,6 +2,7 @@ import type { Table } from 'dexie';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { db, deleteFromServer, FROM_SERVER, setWriteListener } from './db';
 import { supabase } from './cloud';
+import { reportError } from './errorlog';
 import { CLOUD, PROJECT_REF } from './config';
 
 /**
@@ -116,13 +117,13 @@ async function pushTable(sp: Spec) {
       // Una a una; "ya existe" (23505) cuenta como subida.
       for (const r of inserts) {
         const { error: e1 } = await supabase.from(sp.remote).insert(r);
-        if (e1 && e1.code !== '23505') failed.add(r.id), console.warn(`sync ${sp.remote} insert`, e1.message);
+        if (e1 && e1.code !== '23505') failed.add(r.id), console.warn(`sync ${sp.remote} insert`, e1.message), reportError('sync', `${sp.remote} no se pudo subir (${e1.code ?? ''}): ${e1.message}`);
       }
     }
   }
   for (const r of remote.filter((x) => have.has(x.id))) {
     const { error } = await supabase.from(sp.remote).update({ data: r.data, store_id: r.store_id, user_id: r.user_id, kind: r.kind }).eq('id', r.id);
-    if (error) failed.add(r.id), console.warn(`sync ${sp.remote} update`, error.message);
+    if (error) failed.add(r.id), console.warn(`sync ${sp.remote} update`, error.message), reportError('sync', `${sp.remote} no se pudo actualizar (${error.code ?? ''}): ${error.message}`);
   }
   // Marcar limpio solo lo que no cambió mientras subía.
   for (const r of rows) {
@@ -250,6 +251,7 @@ export function syncNow(): Promise<void> {
       for (const sp of SPECS) await pullTable(sp);
       set({ lastSync: Date.now(), error: failures ? `${failures} cambios no se pudieron subir` : undefined, online: true });
     } catch (e) {
+      if (typeof navigator === 'undefined' || navigator.onLine) reportError('sync', e, 'sincronizar');
       set({ error: e instanceof Error ? e.message : String(e), online: typeof navigator === 'undefined' || navigator.onLine });
     } finally {
       set({ running: false, pending: await countPending().catch(() => state.pending) });

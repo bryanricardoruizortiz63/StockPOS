@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { PROJECT_REF, SUPABASE_KEY, SUPABASE_URL } from './config';
+import { reportError } from './errorlog';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: `stockpos-auth-${PROJECT_REF}` },
@@ -31,6 +32,7 @@ export async function callFn<T>(name: string, body?: unknown, method: 'POST' | '
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && /sesi[oó]n|jwt|token/i.test(json.error ?? 'jwt')) throw new CloudError('Tu sesión se cerró; vuelve a entrar.', 401);
+    if (res.status >= 500) reportError('servidor', `${name} respondió ${res.status}: ${json.error ?? 'sin mensaje'}`);
     throw new CloudError(json.error || 'El servidor no respondió.', res.status);
   }
   return json as T;

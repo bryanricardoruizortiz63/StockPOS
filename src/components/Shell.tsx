@@ -13,6 +13,7 @@ import { SyncBadge } from './SyncBadge';
 import { PunchGate } from './PunchGate';
 import { thisKiosk } from '../lib/kioskDevice';
 import { CLOUD } from '../lib/config';
+import { APP_VERSION } from '../lib/errorlog';
 
 interface NavItem { to: string; label: string; icon: ReactNode; admin?: boolean; employee?: boolean; mobile?: boolean }
 
@@ -216,6 +217,7 @@ export function MorePage() {
         <button onClick={signOut} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white font-semibold text-bad ring-1 ring-line/70 active:bg-cal">
           <LogOut className="size-5" aria-hidden />Cerrar sesión
         </button>
+        <p className="text-center text-xs text-ink-3">StockPOS · versión {APP_VERSION}</p>
       </div>
     </div>
   );
