@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, PackagePlus, ScanBarcode, Trash2 } from 'lucide-react';
+import { ArrowLeft, PackagePlus, Plus, ScanBarcode, Trash2 } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { adjustStock, effectiveThreshold, findByBarcode, saveProduct } from '../lib/inventory';
 import type { Product } from '../lib/types';
+import { clsx } from '../lib/util';
 import { Button, Field, Input, MoneyInput, PageHeader, Panel } from '../components/ui';
 import { PhotoInput } from '../components/PhotoInput';
 import { Scanner } from '../components/Scanner';
@@ -127,12 +128,9 @@ export default function ProductPage() {
           </div>
           <div className="grid gap-5 sm:grid-cols-3">
             <Field label="Cantidad" htmlFor="qty"><Input id="qty" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="num" required disabled={editing && !isAdmin} /></Field>
-            <Field label="Categoría" htmlFor="cat" optional>
-              <Input id="cat" list="cat-list" value={category} onChange={(e) => setCategory(e.target.value)} />
-              <datalist id="cat-list">{cats.map((c) => <option key={c} value={c} />)}</datalist>
-            </Field>
             {isAdmin && <Field label="Alerta propia" htmlFor="al" optional hint="Avisar al llegar a esta cantidad."><Input id="al" inputMode="numeric" value={alert} onChange={(e) => setAlert(e.target.value)} className="num" placeholder={String(store.defaultAlertThreshold)} /></Field>}
           </div>
+          <CategoryPicker value={category} onChange={setCategory} options={[...new Set([...cats, ...Object.keys(store.categoryThresholds ?? {})])].sort((a, b) => a.localeCompare(b, 'es'))} />
           <Field label="Foto" optional><PhotoInput value={photo} onChange={setPhoto} /></Field>
           {errors && <p className="text-sm font-medium text-bad" role="alert">{errors}</p>}
         </div>
@@ -143,5 +141,38 @@ export default function ProductPage() {
       </div>
       <Scanner open={scan} onClose={() => setScan(false)} onResult={onScan} />
     </form>
+  );
+}
+
+/** Categorías como botones para escoger; la que falte se añade con "Añadir categoría" y queda para los próximos productos. */
+function CategoryPicker({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: string[] }) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const all = value && !options.includes(value) ? [...options, value] : options;
+  const chip = (on: boolean) => clsx('h-10 shrink-0 rounded-full px-4 text-sm font-semibold ring-1 transition-colors', on ? 'bg-adoquin text-on-adoquin ring-adoquin' : 'bg-white text-ink-2 ring-line');
+  function addNew() {
+    const v = draft.trim().replace(/\s+/g, ' ');
+    if (!v) return;
+    const same = all.find((o) => o.toLowerCase() === v.toLowerCase());
+    onChange(same ?? v); setDraft(''); setAdding(false);
+  }
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-semibold">Categoría <span className="font-normal text-ink-3">(opcional)</span></legend>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" aria-pressed={!value} className={chip(!value)} onClick={() => onChange('')}>Sin categoría</button>
+        {all.map((c) => <button key={c} type="button" aria-pressed={value === c} className={chip(value === c)} onClick={() => onChange(c)}>{c}</button>)}
+        {!adding && <button type="button" className="flex h-10 shrink-0 items-center gap-1 rounded-full px-4 text-sm font-semibold border border-dashed border-facade-deep text-facade-deep" onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden />Añadir categoría</button>}
+      </div>
+      {adding && (
+        <div className="mt-3 flex gap-2">
+          <label htmlFor="newcat" className="sr-only">Nueva categoría</label>
+          <Input id="newcat" autoFocus autoCapitalize="sentences" maxLength={40} value={draft} placeholder="Ej.: Suplementos"
+            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addNew(); } }} />
+          <Button type="button" onClick={addNew} disabled={!draft.trim()}>Añadir</Button>
+          <Button type="button" variant="ghost" onClick={() => { setAdding(false); setDraft(''); }}>Cancelar</Button>
+        </div>
+      )}
+    </fieldset>
   );
 }

@@ -2,13 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  Bell, Boxes, CalendarDays, ChartColumnBig, ClipboardCheck, Clock, FileText, LogOut, Mail, Menu, Settings,
+  Bell, Boxes, CalendarDays, ChevronRight, ChartColumnBig, ClipboardCheck, Clock, FileText, LogOut, Mail, Menu, Settings,
   Contact, ShieldCheck, ShoppingCart, Store as StoreIcon, Users, Wallet, Fingerprint,
 } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { asset, clsx } from '../lib/util';
-import { Sheet } from './ui';
 import { ArchivePrompt } from './ArchivePrompt';
 import { SyncBadge } from './SyncBadge';
 import { PunchGate } from './PunchGate';
@@ -48,6 +47,11 @@ const NAV: { group: string; items: NavItem[] }[] = [
 
 function useNav(isAdmin: boolean) {
   return NAV.map((g) => ({ ...g, items: g.items.filter((i) => (isAdmin ? !i.employee : !i.admin)) })).filter((g) => g.items.length);
+}
+
+/** Las pestañas fijas de abajo en el teléfono (máximo 4 más "Más"). */
+function usePrimary(isAdmin: boolean) {
+  return useNav(isAdmin).flatMap((g) => g.items).filter((i) => i.mobile).slice(0, 4);
 }
 
 function StoreSwitcher() {
@@ -160,34 +164,60 @@ function Rail() {
 }
 
 function BottomBar() {
-  const { isAdmin, user, signOut } = useActive();
-  const [more, setMore] = useState(false);
-  const groups = useNav(isAdmin);
-  const primary = groups.flatMap((g) => g.items).filter((i) => i.mobile).slice(0, 4);
+  const { isAdmin } = useActive();
+  const loc = useLocation();
+  const primary = usePrimary(isAdmin);
+  // "Más" queda marcado en su página y en cualquier página que no tenga pestaña propia.
+  const onPrimary = primary.some((i) => (i.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(i.to)));
+  const tab = (active: boolean) => clsx('flex flex-col items-center justify-center gap-1 text-[11px] font-semibold', active ? 'text-facade' : 'text-on-adoquin-2');
   return (
-    <>
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-adoquin text-on-adoquin lg:hidden" aria-label="Principal">
-        <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, minmax(0, 1fr))` }}>
-          {primary.map((i) => (
-            <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => clsx('flex flex-col items-center justify-center gap-1 text-[11px] font-semibold', isActive ? 'text-facade' : 'text-on-adoquin-2')}>
-              {i.icon}{i.label}
-            </NavLink>
-          ))}
-          <button onClick={() => setMore(true)} className="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-on-adoquin-2"><Menu className="size-5" />Más</button>
+    <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-adoquin text-on-adoquin lg:hidden" aria-label="Principal">
+      <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, minmax(0, 1fr))` }}>
+        {primary.map((i) => (
+          <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => tab(isActive)}>{i.icon}{i.label}</NavLink>
+        ))}
+        <NavLink to="/mas" className={() => tab(!onPrimary)} aria-current={!onPrimary ? 'page' : undefined}><Menu className="size-5" aria-hidden />Más</NavLink>
+      </div>
+    </nav>
+  );
+}
+
+/** Página "Más" del teléfono: todo lo que no está en las pestañas de abajo, agrupado. */
+export function MorePage() {
+  const { user, isAdmin, signOut } = useActive();
+  const primary = new Set(usePrimary(isAdmin).map((i) => i.to));
+  const groups = useNav(isAdmin).map((g) => ({ ...g, items: g.items.filter((i) => !primary.has(i.to)) })).filter((g) => g.items.length);
+  return (
+    <div className="mx-auto max-w-xl">
+      <div className="mb-6 flex items-center gap-3">
+        <div className="grid size-12 shrink-0 place-items-center rounded-full bg-facade text-lg font-bold text-ink">{user.name.slice(0, 1).toUpperCase()}</div>
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-bold">{user.name}</h1>
+          <p className="text-sm text-ink-2">{isAdmin ? 'Administrador' : 'Empleado'}</p>
         </div>
-      </nav>
-      <Sheet open={more} onClose={() => setMore(false)} title={user.name}>
-        <div className="rail -mx-2 rounded-2xl bg-adoquin p-2">
-          {groups.map((g) => (
-            <div key={g.group} className="mb-2">
-              <p className="px-3 pt-2 pb-1 text-xs font-semibold text-on-adoquin-2/80">{g.group}</p>
-              {g.items.map((i) => <RailLink key={i.to} item={i} onClick={() => setMore(false)} />)}
-            </div>
-          ))}
-          <button onClick={signOut} className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[15px] font-medium text-on-adoquin-2 hover:bg-adoquin-soft"><LogOut className="size-5" />Cerrar sesión</button>
-        </div>
-      </Sheet>
-    </>
+      </div>
+      <div className="flex flex-col gap-6">
+        {groups.map((g) => (
+          <section key={g.group}>
+            <h2 className="mb-2 px-1 text-sm font-semibold text-ink-2">{g.group}</h2>
+            <ul className="divide-y divide-line/70 overflow-hidden rounded-2xl bg-white ring-1 ring-line/70">
+              {g.items.map((i) => (
+                <li key={i.to}>
+                  <NavLink to={i.to} className="flex min-h-14 items-center gap-3.5 px-4 text-[16px] font-medium active:bg-cal">
+                    <span className="text-facade-deep">{i.icon}</span>
+                    <span className="flex-1">{i.label}</span>
+                    <ChevronRight className="size-5 text-ink-3" aria-hidden />
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <button onClick={signOut} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white font-semibold text-bad ring-1 ring-line/70 active:bg-cal">
+          <LogOut className="size-5" aria-hidden />Cerrar sesión
+        </button>
+      </div>
+    </div>
   );
 }
 

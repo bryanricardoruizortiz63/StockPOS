@@ -10,7 +10,7 @@ import { ClockPage } from './pages/Clock';
 
 const CLOCK_KEY = 'stockpos.clockMode';
 const clockRemembered = () => { try { return localStorage.getItem(CLOCK_KEY) === '1'; } catch { return false; } };
-import { Shell } from './components/Shell';
+import { MorePage, Shell } from './components/Shell';
 import { LoginPage } from './pages/Login';
 import { SetupPage } from './pages/Setup';
 import { MfaPage } from './pages/Mfa';
@@ -104,6 +104,7 @@ export function App() {
           <Route path="tiendas" element={A(<StoresPage />)} />
           <Route path="configuracion" element={A(<SettingsPage />)} />
           <Route path="preferencias" element={<PreferencesPage />} />
+          <Route path="mas" element={<MorePage />} />
           <Route path="salida" element={A(<OutboxPage />)} />
           <Route path="avisos" element={<NoticesPage />} />
           <Route path="verificar" element={<VerifyPage />} />

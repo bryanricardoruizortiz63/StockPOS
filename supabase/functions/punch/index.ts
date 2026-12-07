@@ -1,5 +1,7 @@
 // Ponches: valida que el empleado esté en la tienda (sticker NFC, QR dinámico y geocerca),
 // encadena el ponche al anterior y lo firma. Los clientes no pueden insertar ponches.
+// Ponche manual del empleado (self-manual): cuando el QR o el sticker no funcionan. Usa la hora
+// del servidor, exige la razón y la geocerca si la tienda la tiene, y queda marcado para el admin.
 import { admin, caller, canonical, fromB64, handler, HttpError, json, sha256, signHash, verifyTotp } from '../_shared/common.ts';
 
 const TYPES = ['in', 'out', 'break-start', 'break-end'] as const;
@@ -24,6 +26,7 @@ Deno.serve(handler(async (req) => {
   const b = await req.json();
   const storeId = String(b.storeId ?? '');
   const manual = b.method === 'manual';
+  const selfManual = b.method === 'self-manual';
   const employeeId = manual ? String(b.employeeId ?? '') : me.id;
 
   const { data: store } = await db.from('stores').select('data').eq('id', storeId).maybeSingle();
@@ -37,6 +40,21 @@ Deno.serve(handler(async (req) => {
     if (!emp) throw new HttpError(404, 'Empleado no encontrado.');
     note = `${String(b.note).trim()} (por ${me.profile.name})`;
     if (typeof b.at === 'number' && b.at < Date.now() + 60_000) at = b.at;
+  } else if (selfManual) {
+    const storeIds = (me.profile.storeIds as string[]) ?? [];
+    if (!me.isAdmin && !storeIds.includes(storeId)) throw new HttpError(403, 'No trabajas en esta tienda.');
+    const reason = String(b.note ?? '').trim().slice(0, 300);
+    if (!reason) throw new HttpError(400, 'Explica por qué ponchas manual.');
+    method = 'self-manual';
+    note = `Ponche manual: ${reason}`;
+    const fence = store.data.geofence as { lat: number; lng: number; radiusM: number } | undefined;
+    if (fence) {
+      const loc = b.location;
+      if (!loc || typeof loc.lat !== 'number') throw new HttpError(400, 'Permite el acceso a la ubicación para ponchar.');
+      dist = Math.round(distanceM(fence, loc));
+      if (dist - Math.min(Number(loc.accuracy) || 0, 50) > fence.radiusM) throw new HttpError(400, `Estás a ${dist} m de la tienda. Debes estar en el local para ponchar.`);
+      location = { lat: loc.lat, lng: loc.lng, accuracy: Math.round(Number(loc.accuracy) || 0) };
+    }
   } else {
     const storeIds = (me.profile.storeIds as string[]) ?? [];
     if (!me.isAdmin && !storeIds.includes(storeId)) throw new HttpError(403, 'No trabajas en esta tienda.');

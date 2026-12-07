@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CheckCircle2, Coffee, LogIn, LogOut, MapPin, Nfc, QrCode, ShieldCheck, Tablet } from 'lucide-react';
+import { CheckCircle2, Coffee, Hand, LogIn, LogOut, MapPin, Nfc, QrCode, ShieldCheck, Tablet } from 'lucide-react';
 import { useActive } from '../lib/session';
 import { checkGeofence, getLocation, lastPunch, NEXT_ACTIONS, PUNCH_LABEL, recordPunch, validatePresence, workStateOf } from '../lib/timeclock';
 import { nfcSupported, readTag } from '../lib/nfc';
@@ -9,7 +9,7 @@ import { getRules } from '../lib/payroll';
 import { deviceProof, thisKiosk, type KioskDevice } from '../lib/kioskDevice';
 import { clsx, fmtDate, fmtDateTime, fmtTime } from '../lib/util';
 import type { Punch, PunchType } from '../lib/types';
-import { Banner, Button, PageHeader, Panel } from '../components/ui';
+import { Banner, Button, Field, PageHeader, Panel, Sheet, Textarea } from '../components/ui';
 import { Scanner } from '../components/Scanner';
 import { PunchHistory } from '../components/PunchHistory';
 import { errMsg } from '../components/toast';
@@ -27,6 +27,8 @@ export default function PunchPage() {
   const [step, setStep] = useState<Step>('idle');
   const [action, setAction] = useState<PunchType | null>(null);
   const [qr, setQr] = useState(false);
+  // Ponche manual cuando el QR o el sticker no funcionan: se guarda con la razón y el admin lo ve.
+  const [manualFor, setManualFor] = useState<PunchType | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<Punch | null>(null);
   const [tablet, setTablet] = useState<KioskDevice | null>(null);
@@ -43,7 +45,7 @@ export default function PunchPage() {
   const actions = NEXT_ACTIONS[state];
   const onBreakMin = state === 'break' && last ? Math.floor((now - last.at) / 60000) : 0;
 
-  async function punch(type: PunchType, how: { payload?: string; method: 'nfc' | 'qr' | 'kiosk' | 'tablet' }) {
+  async function punch(type: PunchType, how: { payload?: string; method: 'nfc' | 'qr' | 'kiosk' | 'tablet' | 'self-manual'; reason?: string }) {
     setError(null);
     try {
       if (type === 'out' && shift) throw new Error('Cierra tu turno de caja (cuadre) antes de ponchar la salida.');
@@ -52,19 +54,22 @@ export default function PunchPage() {
         if (store.geofence && how.method !== 'tablet') { setStep('locating'); location = await getLocation(); }
         setStep('saving');
         const device = how.method === 'tablet' && tablet ? await deviceProof(tablet) : undefined;
-        const p = await recordPunch({ storeId: store.id, employeeId: user.id, method: how.method === 'tablet' ? 'tablet' : how.method, location, payload: how.payload, device, type });
+        const p = await recordPunch({ storeId: store.id, employeeId: user.id, method: how.method === 'tablet' ? 'tablet' : how.method, location, payload: how.payload, device, type, note: how.reason });
         navigator.vibrate?.([30, 40, 30]);
         await warnLongBreak(p);
+        if (how.method === 'self-manual') await warnManual(p, how.reason ?? '');
         setOk(p);
         return;
       }
-      const kind = await validatePresence(how.payload ?? '', store);
+      const kind = how.method === 'self-manual' ? null : await validatePresence(how.payload ?? '', store);
       let location, dist;
       if (store.geofence) { setStep('locating'); location = await getLocation(); dist = checkGeofence(store, location); }
       setStep('saving');
-      const p = await recordPunch({ storeId: store.id, employeeId: user.id, method: kind === 'kiosk' ? 'kiosk' : (how.method as 'nfc' | 'qr'), location, distanceM: dist, type });
+      const method = how.method === 'self-manual' ? 'self-manual' : kind === 'kiosk' ? 'kiosk' : (how.method as 'nfc' | 'qr');
+      const p = await recordPunch({ storeId: store.id, employeeId: user.id, method, location, distanceM: dist, type, note: how.method === 'self-manual' ? `Ponche manual: ${how.reason}` : undefined });
       navigator.vibrate?.([30, 40, 30]);
       await warnLongBreak(p);
+      if (how.method === 'self-manual') await warnManual(p, how.reason ?? '');
       setOk(p);
     } catch (e) { setError(errMsg(e)); } finally { setStep('idle'); setAction(null); }
   }
@@ -76,6 +81,12 @@ export default function PunchPage() {
     if (mins <= breakMin) return;
     await notify({ forRole: 'admin', storeId: store.id, title: 'Break excedido',
       body: `${user.name} tomó ${mins} min de break (límite ${breakMin} min) en ${store.name}.`, link: '/ponches' }).catch(() => undefined);
+  }
+
+  /** Avisa al administrador de cada ponche manual, con la razón. */
+  async function warnManual(p: Punch, reason: string) {
+    await notify({ forRole: 'admin', storeId: store.id, title: 'Ponche manual',
+      body: `${user.name} ponchó ${PUNCH_LABEL[p.type].toLowerCase()} manual a las ${fmtTime(p.at)} en ${store.name}. Razón: ${reason}`, link: '/ponches' }).catch(() => undefined);
   }
 
   async function startNfc(type: PunchType) {
@@ -137,6 +148,10 @@ export default function PunchPage() {
               </div>
             );
           })}
+          <button type="button" disabled={step !== 'idle'} onClick={() => { setError(null); setManualFor(actions[0]); }}
+            className="self-start text-sm font-semibold text-facade-deep underline disabled:opacity-50">
+            ¿El QR o el sticker no funcionan? Ponchar manual
+          </button>
           {state === 'in' && shift && <Banner tone="facade">Tienes un turno de caja abierto. Ciérralo y cuadra la caja antes de ponchar la salida.</Banner>}
           {step === 'locating' && <p className="flex items-center gap-2 text-ink-2"><MapPin className="size-4 animate-pulse" />Confirmando que estás en la tienda…</p>}
           {error && <p className="font-medium text-bad" role="alert">{error}</p>}
@@ -145,7 +160,64 @@ export default function PunchPage() {
 
       <PunchHistory userId={user.id} />
       <Scanner open={qr} qr onClose={() => { setQr(false); setAction(null); }} title={action ? `${PUNCH_LABEL[action]}: escanea el QR` : 'Escanear QR'} manualLabel="Código del QR"
-        onResult={(code) => { setQr(false); if (action) void punch(action, { payload: code, method: 'qr' }); }} />
+        onResult={(code) => { setQr(false); if (action) void punch(action, { payload: code, method: 'qr' }); }}
+        extra={
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-cal px-4 py-3">
+            <p className="min-w-0 flex-1 text-sm text-ink-2">¿No sale el QR o la cámara no escanea?</p>
+            <Button size="sm" variant="secondary" icon={<Hand className="size-4" />} onClick={() => { const a = action; setQr(false); setManualFor(a ?? actions[0]); }}>Ponchar manual</Button>
+          </div>
+        } />
+      <ManualPunchSheet type={manualFor} actions={actions} busy={step !== 'idle'} onClose={() => setManualFor(null)}
+        onSubmit={(type, reason) => { setManualFor(null); setAction(type); void punch(type, { method: 'self-manual', reason }); }} />
     </div>
+  );
+}
+
+const MANUAL_REASONS = [
+  'El QR no sale en la tableta',
+  'La cámara no escanea el QR',
+  'El sticker NFC no funciona',
+  'La tableta está apagada o sin internet',
+];
+
+/** El empleado poncha sin QR ni sticker y explica por qué. Queda con la hora del servidor y marcado como manual. */
+function ManualPunchSheet({ type, actions, busy, onClose, onSubmit }: {
+  type: PunchType | null; actions: PunchType[]; busy: boolean; onClose: () => void; onSubmit: (type: PunchType, reason: string) => void;
+}) {
+  const [which, setWhich] = useState<PunchType>(actions[0]);
+  const [reason, setReason] = useState('');
+  const [other, setOther] = useState('');
+  useEffect(() => { if (type) { setWhich(type); setReason(''); setOther(''); } }, [type]);
+  const text = [reason, other.trim()].filter(Boolean).join(' · ');
+  return (
+    <Sheet open={type != null} onClose={onClose} title="Ponchar manual"
+      footer={<Button size="lg" className="w-full" busy={busy} disabled={!text} onClick={() => onSubmit(which, text)}>Ponchar {PUNCH_LABEL[which].toLowerCase()} ahora</Button>}>
+      <div className="flex flex-col gap-5">
+        {actions.length > 1 && (
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">Qué vas a ponchar</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {actions.map((a) => (
+                <button key={a} type="button" aria-pressed={which === a} onClick={() => setWhich(a)}
+                  className={clsx('h-12 rounded-xl px-3 font-semibold ring-1', which === a ? 'bg-adoquin text-on-adoquin ring-adoquin' : 'bg-white ring-line')}>{PUNCH_LABEL[a]}</button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold">¿Por qué ponchas manual?</legend>
+          <div className="flex flex-col gap-2">
+            {MANUAL_REASONS.map((r) => (
+              <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(reason === r ? '' : r)}
+                className={clsx('min-h-12 rounded-xl px-4 py-2.5 text-left text-[15px] font-semibold ring-1', reason === r ? 'bg-facade-wash ring-[3px] ring-facade' : 'bg-white ring-line')}>{r}</button>
+            ))}
+          </div>
+        </fieldset>
+        <Field label={reason ? 'Detalle' : 'Otra razón'} htmlFor="mpr" optional={!!reason}>
+          <Textarea id="mpr" maxLength={200} value={other} onChange={(e) => setOther(e.target.value)} placeholder="Ej.: la pantalla de la tableta está rota" />
+        </Field>
+        <p className="text-sm text-ink-2">Se guarda con la hora de este momento y el administrador recibe un aviso con tu razón. Si la tienda pide ubicación, también se confirma que estás en el local.</p>
+      </div>
+    </Sheet>
   );
 }
