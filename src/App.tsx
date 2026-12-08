@@ -1,6 +1,6 @@
+import { BootScreen } from './components/BootScreen';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
 import { useSession } from './lib/session';
 import { isSetUp } from './lib/setup';
 import { CLOUD } from './lib/config';
@@ -39,7 +39,6 @@ const OutboxPage = lazy(() => import('./pages/Outbox'));
 const NoticesPage = lazy(() => import('./pages/Notices'));
 const CustomersPage = lazy(() => import('./pages/Customers'));
 
-const Spinner = () => <div className="grid min-h-[50dvh] place-items-center text-ink-3"><Loader2 className="size-6 animate-spin" aria-label="Cargando" /></div>;
 
 function AdminOnly({ children }: { children: ReactNode }) {
   const { isAdmin } = useSession();
@@ -71,7 +70,7 @@ export function App() {
       onExit={() => { openClock(false); if (loc.pathname === '/reloj') navigate('/', { replace: true }); }} />;
   }
   if (CLOUD && license && !license.ok) return <LicenseBlocked message={license.message} onSignOut={user ? signOut : undefined} />;
-  if (!ready || setUp === null || kiosk === undefined) return <Spinner />;
+  if (!ready || setUp === null || kiosk === undefined) return <BootScreen />;
   if (!setUp) return <SetupPage onDone={() => setSetUp(true)} />;
   if (!user) return <LoginPage kiosk={kiosk ?? undefined} onClock={() => openClock(true)} />;
   if (mfaPending) return <MfaPage />;
@@ -79,7 +78,7 @@ export function App() {
 
   const A = (el: ReactNode) => <AdminOnly>{el}</AdminOnly>;
   return (
-    <Suspense fallback={<Spinner />}>
+    <Suspense fallback={<BootScreen inline />}>
       <Routes>
         <Route path="/kiosko" element={A(<KioskPage />)} />
         <Route element={<Shell />}>

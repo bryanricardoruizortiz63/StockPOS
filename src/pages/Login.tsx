@@ -3,11 +3,11 @@ import { Fingerprint } from 'lucide-react';
 import { Button, Field, Input, PasswordInput } from '../components/ui';
 import { errMsg } from '../components/toast';
 import { loginWithPasskey, loginWithSecret } from '../lib/auth';
-import { biometricsAvailable } from '../lib/webauthn';
+import { accountPasskeysAvailable, biometricsAvailable, passkeyError, passkeyHere } from '../lib/webauthn';
 import { useSession } from '../lib/session';
 import { AuthLayout } from './AuthLayout';
 import { CLOUD } from '../lib/config';
-import { cloudSignIn } from '../lib/cloudAuth';
+import { cloudPasskeySignIn, cloudSignIn } from '../lib/cloudAuth';
 import type { KioskDevice } from '../lib/kioskDevice';
 import { Clock } from 'lucide-react';
 
@@ -18,7 +18,9 @@ export function LoginPage({ kiosk, onClock }: { kiosk?: KioskDevice; onClock?: (
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'pw' | 'bio' | null>(null);
   const [bio, setBio] = useState(false);
-  useEffect(() => { if (!CLOUD) void biometricsAvailable().then(setBio); }, []);
+  useEffect(() => { void (CLOUD ? accountPasskeysAvailable() : biometricsAvailable()).then(setBio); }, []);
+  // En un equipo donde ya se usó Face ID / huella, ese botón va primero.
+  const bioFirst = CLOUD && bio && passkeyHere();
 
   const remember = () => { try { localStorage.setItem('stockpos.lastEmail', email.trim()); } catch { /* */ } };
 
@@ -30,15 +32,20 @@ export function LoginPage({ kiosk, onClock }: { kiosk?: KioskDevice; onClock?: (
     finally { setBusy(null); }
   }
   async function withBio() {
-    if (!email.trim()) return setError('Escribe tu correo primero.');
+    if (!CLOUD && !email.trim()) return setError('Escribe tu correo primero.');
     setError(null); setBusy('bio');
-    try { const u = await loginWithPasskey(email); remember(); signIn(u); }
-    catch (err) { setError(errMsg(err)); }
+    try { const u = CLOUD ? await cloudPasskeySignIn() : await loginWithPasskey(email); if (!CLOUD) remember(); signIn(u); }
+    catch (err) { setError(CLOUD ? passkeyError(err) : errMsg(err)); }
     finally { setBusy(null); }
   }
+  const bioButton = bio && (
+    <Button type="button" size="lg" variant={bioFirst ? 'primary' : 'secondary'} busy={busy === 'bio'} onClick={withBio} icon={<Fingerprint className="size-5" />}>
+      Entrar con Face ID o huella
+    </Button>
+  );
 
   return (
-    <AuthLayout title="Entrar" intro="Empleados: correo y PIN o contraseña. Administradores: contraseña o Face ID / huella, y verificación una vez al día.">
+    <AuthLayout title="Entrar" intro={CLOUD ? "Entra con Face ID o huella, o con tu correo y contraseña o PIN. Los administradores verifican su identidad una vez al día." : "Empleados: correo y PIN o contraseña. Administradores: contraseña o Face ID / huella, y verificación una vez al día."}>
       {kiosk && onClock && (
         <div className="mb-8">
           <button type="button" onClick={onClock}
@@ -52,16 +59,19 @@ export function LoginPage({ kiosk, onClock }: { kiosk?: KioskDevice; onClock?: (
           <p className="mt-6 text-sm font-semibold text-ink-2">O entra como empleado o administrador:</p>
         </div>
       )}
+      {bioFirst && (
+        <div className="mb-6 flex flex-col gap-3">
+          {bioButton}
+          {error && busy === null && <p className="text-sm font-medium text-bad" role="alert">{error}</p>}
+          <p className="mt-2 text-sm font-semibold text-ink-2">O con tu correo:</p>
+        </div>
+      )}
       <form onSubmit={submit} className="flex flex-col gap-5">
         <Field label="Correo electrónico" htmlFor="email"><Input id="email" type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Contraseña o PIN" htmlFor="pw"><PasswordInput id="pw" required autoComplete="current-password" value={secret} onChange={(e) => setSecret(e.target.value)} /></Field>
-        {error && <p className="text-sm font-medium text-bad" role="alert">{error}</p>}
-        <Button type="submit" size="lg" busy={busy === 'pw'}>Entrar</Button>
-        {bio && (
-          <Button type="button" size="lg" variant="secondary" busy={busy === 'bio'} onClick={withBio} icon={<Fingerprint className="size-5" />}>
-            Entrar con Face ID o huella
-          </Button>
-        )}
+        {error && !bioFirst && <p className="text-sm font-medium text-bad" role="alert">{error}</p>}
+        <Button type="submit" size="lg" variant={bioFirst ? 'secondary' : 'primary'} busy={busy === 'pw'}>Entrar</Button>
+        {!bioFirst && bioButton}
         <p className="text-sm text-ink-2">¿Olvidaste tu contraseña? Pide al administrador que la cambie desde Empleados.</p>
       </form>
     </AuthLayout>

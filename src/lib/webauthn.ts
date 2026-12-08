@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { b64, b64url, fromB64, fromB64url } from './crypto';
+import { callFn } from './cloud';
 import type { Passkey } from './types';
 
 /**
@@ -117,4 +118,84 @@ export function devicePasskeys(uid: string): Passkey[] {
 }
 export function saveDevicePasskeys(uid: string, list: Passkey[]) {
   try { localStorage.setItem(PK_KEY(uid), JSON.stringify(list)); } catch { /* */ }
+}
+
+// ---------- Nube: entrar con Face ID / huella (la función `passkey` del servidor verifica) ----------
+
+/** ¿Este equipo puede entrar con Face ID / huella en la nube? (WebAuthn con biometría; no en la app nativa). */
+export async function accountPasskeysAvailable(): Promise<boolean> {
+  if (Capacitor.isNativePlatform() || !window.PublicKeyCredential) return false;
+  try { return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; }
+}
+
+const HERE_KEY = 'stockpos.passkeyHere';
+/** ¿Ya se usó Face ID / huella para entrar en este equipo? (solo para poner ese botón primero). */
+export function passkeyHere() { try { return localStorage.getItem(HERE_KEY) === '1'; } catch { return false; } }
+function markPasskeyHere() { try { localStorage.setItem(HERE_KEY, '1'); } catch { /* */ } }
+
+const PK_ALGS = [{ type: 'public-key' as const, alg: -7 }, { type: 'public-key' as const, alg: -257 }];
+
+/** Nombre del equipo para la lista ("iPhone", "Android", "Mac"…). */
+export function deviceLabel() {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/Android/.test(ua)) return 'Android';
+  if (/Mac OS X/.test(ua)) return 'Mac';
+  if (/Windows/.test(ua)) return 'Windows';
+  return 'Este equipo';
+}
+
+/** Registra Face ID / huella de este equipo en la cuenta (hay que haber entrado). */
+export async function registerAccountPasskey(label = deviceLabel()) {
+  const o = await callFn<{ challengeId: string; challenge: string; user: { id: string; email: string; name: string }; exclude: string[] }>('passkey', { action: 'register_options' });
+  const cred = (await navigator.credentials.create({
+    publicKey: {
+      challenge: fromB64url(o.challenge),
+      rp: { name: 'StockPOS', id: location.hostname },
+      user: { id: new TextEncoder().encode(o.user.id), name: o.user.email, displayName: o.user.name || o.user.email },
+      pubKeyCredParams: PK_ALGS,
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'required', requireResidentKey: true },
+      excludeCredentials: o.exclude.map((id) => ({ type: 'public-key' as const, id: fromB64url(id) })),
+      timeout: 60_000,
+      attestation: 'none',
+    },
+  })) as PublicKeyCredential | null;
+  if (!cred) throw new Error('Se canceló.');
+  const res = cred.response as AuthenticatorAttestationResponse;
+  const spki = res.getPublicKey?.();
+  if (!spki) throw new Error('Este navegador no permite Face ID o huella para entrar. Actualízalo e intenta de nuevo.');
+  await callFn('passkey', {
+    action: 'register', challengeId: o.challengeId, credentialId: b64url(cred.rawId), publicKey: b64(spki),
+    alg: res.getPublicKeyAlgorithm(), clientDataJSON: b64url(res.clientDataJSON), label,
+  });
+  markPasskeyHere();
+}
+
+/** Pide Face ID / huella y devuelve la sesión que entrega el servidor. */
+export async function signInWithAccountPasskey(): Promise<{ access_token: string; refresh_token: string }> {
+  const o = await callFn<{ challengeId: string; challenge: string }>('passkey', { action: 'login_options' });
+  const cred = (await navigator.credentials.get({
+    publicKey: { challenge: fromB64url(o.challenge), rpId: location.hostname, userVerification: 'required', timeout: 60_000 },
+  })) as PublicKeyCredential | null;
+  if (!cred) throw new Error('Se canceló.');
+  const res = cred.response as AuthenticatorAssertionResponse;
+  const session = await callFn<{ access_token: string; refresh_token: string }>('passkey', {
+    action: 'login', challengeId: o.challengeId, credentialId: b64url(cred.rawId),
+    clientDataJSON: b64url(res.clientDataJSON), authenticatorData: b64url(res.authenticatorData), signature: b64url(res.signature),
+  });
+  markPasskeyHere();
+  return session;
+}
+
+export interface AccountPasskey { id: string; label: string; created_at: string; last_used_at: string | null }
+export const listAccountPasskeys = () => callFn<{ passkeys: AccountPasskey[] }>('passkey', { action: 'list' }).then((r) => r.passkeys);
+export const deleteAccountPasskey = (id: string) => callFn('passkey', { action: 'delete', id });
+
+/** Mensaje claro cuando el usuario cancela o el navegador se niega. */
+export function passkeyError(e: unknown): string | null {
+  const name = (e as { name?: string })?.name;
+  if (name === 'NotAllowedError' || name === 'AbortError') return null; // canceló o se venció: sin mensaje
+  if (name === 'InvalidStateError') return 'Este equipo ya tiene Face ID o huella activado para tu cuenta.';
+  return e instanceof Error ? e.message : 'No se pudo usar Face ID o huella.';
 }

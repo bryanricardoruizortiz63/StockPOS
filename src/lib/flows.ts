@@ -56,8 +56,8 @@ const mailParts = (m: { text: string; html: string }) => ({ body: m.text, html: 
 export function shiftReportPdf(shift: Shift, emp: User | undefined, t: Awaited<ReturnType<typeof shiftTotals>>, low: { description: string; quantity: number }[], store: Store | undefined, doc?: SignedDoc) {
   return buildPdf({
     title: 'Reporte de cierre de turno', subtitle: `${emp?.name ?? ''} · ${fmtDate(shift.closedAt ?? shift.openedAt)}`, storeName: store?.name,
+    // Sin líneas de firma: el cierre ya va sellado digitalmente (QR de verificación).
     blocks: shiftReportBlocks(shift, emp, t, low), doc,
-    signers: [{ name: emp?.name ?? 'Empleado', label: 'Entregó el turno' }, { name: 'Administración', label: 'Recibido por' }],
   });
 }
 

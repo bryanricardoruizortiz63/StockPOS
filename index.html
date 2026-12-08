@@ -9,9 +9,46 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="apple-touch-icon" href="%BASE_URL%icon.svg" />
     <title>StockPOS</title>
+    <style>
+      /* Pantalla de carga: el código de barras del ícono y una línea de escáner que lo lee. */
+      .boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; background: #2b3a52; color: #f6f4ef; font-family: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      .boot-code { width: 104px; height: auto; overflow: visible; }
+      .boot-bars { fill: #f6f4ef; }
+      .boot-bars rect { animation: boot-read 1.8s cubic-bezier(.65,0,.35,1) infinite; }
+      .boot-bars rect:nth-child(2) { animation-delay: .07s } .boot-bars rect:nth-child(3) { animation-delay: .14s }
+      .boot-bars rect:nth-child(4) { animation-delay: .21s } .boot-bars rect:nth-child(5) { animation-delay: .28s }
+      .boot-beam { animation: boot-scan 1.8s cubic-bezier(.65,0,.35,1) infinite; }
+      .boot-line { fill: #e8735a; }
+      .boot-glow { fill: #e8735a; opacity: .22; filter: blur(6px); }
+      .boot-word { margin: 28px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+      .boot-word b { font-weight: 800; }
+      .boot-msg { margin: 6px 0 0; font-size: 14px; color: #c4ccda; }
+      @keyframes boot-scan { 0%, 100% { transform: translateY(128px) } 50% { transform: translateY(384px) } }
+      @keyframes boot-read { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
+      /* Dentro de la app (al abrir una pantalla): más pequeño y sobre el fondo claro. */
+      .boot.boot-inline { position: static; min-height: 50dvh; background: transparent; color: #1d2433; }
+      .boot-inline .boot-code { width: 56px; }
+      .boot-inline .boot-bars { fill: #2b3a52; }
+      .boot-inline .boot-word { display: none; }
+      .boot-inline .boot-msg { margin-top: 16px; color: #6b7486; }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-bars rect { animation: none; }
+        .boot-beam { animation: boot-pulse 2s ease-in-out infinite; transform: translateY(256px); }
+        @keyframes boot-pulse { 0%, 100% { opacity: 1 } 50% { opacity: .4 } }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+    <div class="boot" role="status" aria-live="polite">
+      <svg class="boot-code" viewBox="96 104 320 304" aria-hidden="true">
+        <g class="boot-bars"><rect x="96" y="120" width="48" height="272" rx="8"/><rect x="168" y="120" width="24" height="272" rx="6"/><rect x="216" y="120" width="56" height="272" rx="8"/><rect x="296" y="120" width="24" height="272" rx="6"/><rect x="344" y="120" width="72" height="272" rx="8"/></g>
+        <g class="boot-beam"><rect x="88" y="-16" width="336" height="32" class="boot-glow"/><rect x="88" y="-3" width="336" height="6" rx="3" class="boot-line"/></g>
+      </svg>
+      <p class="boot-word">Stock<b>POS</b></p>
+      <p class="boot-msg">Cargando…</p>
+    </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
