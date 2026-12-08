@@ -8,7 +8,7 @@ import type { Store, User } from './types';
 import { supabase, licenseStatus, type License } from './cloud';
 import { cloudSignOut, currentAal, loadProfile, mfaDoneToday } from './cloudAuth';
 import { startSync, syncNow } from './sync';
-import { dayKey, DEFAULT_TZ, setTimePrefs } from './util';
+import { applyFacade, dayKey, DEFAULT_TZ, setTimePrefs } from './util';
 import { setErrorContext } from './errorlog';
 import { PendingSignOut } from '../components/PendingSignOut';
 
@@ -95,7 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   setTimePrefs({ tz: store?.timezone ?? DEFAULT_TZ, hour12: user?.prefs?.hour12 ?? true });
 
   useEffect(() => {
-    if (store) document.documentElement.dataset.facade = store.color;
+    if (store) applyFacade(store.color);
     setErrorContext({ storeId: store?.id });
   }, [store]);
 

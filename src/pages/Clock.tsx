@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { ArrowLeft, WifiOff } from 'lucide-react';
 import { fetchKioskCode, forgetThisDevice, type KioskDevice } from '../lib/kioskDevice';
 import { CloudError } from '../lib/cloud';
-import { fmtDate, fmtTime, setTimePrefs } from '../lib/util';
+import { applyFacade, fmtDate, fmtTime, setTimePrefs } from '../lib/util';
 
 /**
  * Reloj de ponche en la tableta autorizada. No necesita sesión: la tableta firma cada pedido
@@ -20,7 +20,7 @@ export function ClockPage({ device, onExit, backLabel = 'Iniciar sesión' }: { d
   const period = 30;
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { document.documentElement.dataset.facade = store.color; }, [store.color]);
+  useEffect(() => { applyFacade(store.color); }, [store.color]);
 
   // Pide el código al empezar cada ventana de 30 s (según la hora del servidor).
   const slot = Math.floor((now + skew.current) / 1000 / period);
