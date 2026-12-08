@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Bell, Boxes, CalendarDays, ChevronRight, ChartColumnBig, ClipboardCheck, Clock, FileText, LogOut, Mail, Menu, Settings,
-  Contact, ShieldCheck, ShoppingCart, Store as StoreIcon, Users, Wallet, Fingerprint,
+  Contact, LayoutGrid, Plus, X, ArrowUp, ShieldCheck, ShoppingCart, Store as StoreIcon, Users, Wallet, Fingerprint,
 } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
@@ -16,45 +16,58 @@ import { CLOUD } from '../lib/config';
 import { APP_VERSION } from '../lib/errorlog';
 import { InstallHint } from './InstallHint';
 import { PasskeyOffer } from './Passkeys';
+import { BootScreen } from './BootScreen';
+import { Button, Sheet } from './ui';
+import { useToast } from './toast';
 
-interface NavItem { to: string; label: string; icon: ReactNode; admin?: boolean; employee?: boolean; mobile?: boolean }
+interface NavItem { to: string; label: string; icon: ReactNode; tone: string; admin?: boolean; employee?: boolean; mobile?: boolean }
 
 const I = (C: typeof Bell) => <C className="size-5" aria-hidden />;
+/** Un color por área, para reconocer cada pestaña de un vistazo (claros, se leen sobre el azul). */
+const TONE = {
+  venta: '#f08a72', inventario: '#5ec8bd', reportes: '#b3a6f5', turno: '#c3dc6a', clientes: '#7cc0f5', cierres: '#e9a46b',
+  ponche: '#f4c15d', horario: '#8fb8ff', docs: '#d9b98c', nomina: '#7ed69a', empleados: '#f29ac4', sistema: '#c4ccda',
+};
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Tienda', items: [
-    { to: '/', label: 'Vender', icon: I(ShoppingCart), mobile: true },
-    { to: '/inventario', label: 'Inventario', icon: I(Boxes), mobile: true },
-    { to: '/turno', label: 'Mi turno y cuadre', icon: I(Wallet) },
-    { to: '/reportes', label: 'Reportes', icon: I(ChartColumnBig), admin: true, mobile: true },
-    { to: '/clientes', label: 'Clientes', icon: I(Contact), admin: true },
-    { to: '/turnos', label: 'Cierres de turno', icon: I(ClipboardCheck), admin: true },
+    { to: '/', label: 'Vender', icon: I(ShoppingCart), tone: TONE.venta, mobile: true },
+    { to: '/inventario', label: 'Inventario', icon: I(Boxes), tone: TONE.inventario, mobile: true },
+    { to: '/turno', label: 'Mi turno y cuadre', icon: I(Wallet), tone: TONE.turno },
+    { to: '/reportes', label: 'Reportes', icon: I(ChartColumnBig), tone: TONE.reportes, admin: true, mobile: true },
+    { to: '/clientes', label: 'Clientes', icon: I(Contact), tone: TONE.clientes, admin: true },
+    { to: '/turnos', label: 'Cierres de turno', icon: I(ClipboardCheck), tone: TONE.cierres, admin: true },
   ] },
   { group: 'Personal', items: [
-    { to: '/ponchar', label: 'Ponchar', icon: I(Fingerprint), employee: true, mobile: true },
-    { to: '/horario', label: 'Mi horario', icon: I(CalendarDays), employee: true },
-    { to: '/documentos', label: 'Mis documentos', icon: I(FileText), employee: true },
-    { to: '/ponches', label: 'Ponches', icon: I(Clock), admin: true },
-    { to: '/horarios', label: 'Horarios', icon: I(CalendarDays), admin: true },
-    { to: '/nomina', label: 'Nómina', icon: I(Wallet), admin: true },
-    { to: '/empleados', label: 'Empleados', icon: I(Users), admin: true },
-    { to: '/certificaciones', label: 'Certificaciones', icon: I(FileText), admin: true },
+    { to: '/ponchar', label: 'Ponchar', icon: I(Fingerprint), tone: TONE.ponche, employee: true, mobile: true },
+    { to: '/horario', label: 'Mi horario', icon: I(CalendarDays), tone: TONE.horario, employee: true },
+    { to: '/documentos', label: 'Mis documentos', icon: I(FileText), tone: TONE.docs, employee: true },
+    { to: '/ponches', label: 'Ponches', icon: I(Clock), tone: TONE.ponche, admin: true },
+    { to: '/horarios', label: 'Horarios', icon: I(CalendarDays), tone: TONE.horario, admin: true },
+    { to: '/nomina', label: 'Nómina', icon: I(Wallet), tone: TONE.nomina, admin: true },
+    { to: '/empleados', label: 'Empleados', icon: I(Users), tone: TONE.empleados, admin: true },
+    { to: '/certificaciones', label: 'Certificaciones', icon: I(FileText), tone: TONE.docs, admin: true },
   ] },
   { group: 'Sistema', items: [
-    { to: '/tiendas', label: 'Tiendas', icon: I(StoreIcon), admin: true },
-    { to: '/configuracion', label: 'Configuración', icon: I(Settings), admin: true },
-    { to: '/salida', label: 'Correos enviados', icon: I(Mail), admin: true },
-    { to: '/preferencias', label: 'Preferencias', icon: I(Settings), employee: true },
-    { to: '/verificar', label: 'Verificar documento', icon: I(ShieldCheck) },
+    { to: '/tiendas', label: 'Tiendas', icon: I(StoreIcon), tone: TONE.sistema, admin: true },
+    { to: '/configuracion', label: 'Configuración', icon: I(Settings), tone: TONE.sistema, admin: true },
+    { to: '/salida', label: 'Correos enviados', icon: I(Mail), tone: TONE.sistema, admin: true },
+    { to: '/preferencias', label: 'Preferencias', icon: I(Settings), tone: TONE.sistema, employee: true },
+    { to: '/verificar', label: 'Verificar documento', icon: I(ShieldCheck), tone: TONE.sistema },
   ] },
 ];
+const toneVar = (tone: string) => ({ '--tone': tone } as React.CSSProperties);
 
 function useNav(isAdmin: boolean) {
   return NAV.map((g) => ({ ...g, items: g.items.filter((i) => (isAdmin ? !i.employee : !i.admin)) })).filter((g) => g.items.length);
 }
 
-/** Las pestañas fijas de abajo en el teléfono (máximo 4 más "Más"). */
+export const MAX_TABS = 4;
+/** Las pestañas fijas de abajo en el teléfono (máximo 4 más "Más"): las que escogió la persona, o las de siempre. */
 function usePrimary(isAdmin: boolean) {
-  return useNav(isAdmin).flatMap((g) => g.items).filter((i) => i.mobile).slice(0, 4);
+  const { user } = useActive();
+  const all = useNav(isAdmin).flatMap((g) => g.items);
+  const chosen = (user.prefs?.tabs ?? []).map((to) => all.find((i) => i.to === to)).filter((i): i is NavItem => !!i);
+  return (chosen.length ? chosen : all.filter((i) => i.mobile)).slice(0, MAX_TABS);
 }
 
 function StoreSwitcher() {
@@ -120,7 +133,7 @@ function RailLink({ item, onClick, compact }: { item: NavItem; onClick?: () => v
   return (
     <NavLink
       to={item.to} end={item.to === '/'} onClick={onClick}
-      title={item.label}
+      title={item.label} style={toneVar(item.tone)}
       className={({ isActive }) => clsx(
         'flex h-10 items-center gap-3 rounded-lg px-3 text-[15px] font-medium transition-colors',
         compact && 'max-xl:justify-center max-xl:px-0',
@@ -128,7 +141,7 @@ function RailLink({ item, onClick, compact }: { item: NavItem; onClick?: () => v
       )}
     >
       {({ isActive }) => (<>
-        <span className={isActive ? 'text-facade-deep' : ''}>{item.icon}</span>
+        <span className={isActive ? 'tone-ink' : 'text-(--tone)'}>{item.icon}</span>
         <span className={compact ? 'max-xl:sr-only' : ''}>{item.label}</span>
       </>)}
     </NavLink>
@@ -172,14 +185,19 @@ function BottomBar() {
   const primary = usePrimary(isAdmin);
   // "Más" queda marcado en su página y en cualquier página que no tenga pestaña propia.
   const onPrimary = primary.some((i) => (i.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(i.to)));
-  const tab = (active: boolean) => clsx('flex flex-col items-center justify-center gap-1 text-[11px] font-semibold', active ? 'text-facade' : 'text-on-adoquin-2');
+  const tab = (active: boolean) => clsx('tab group flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold', active ? 'is-active text-(--tone)' : 'text-on-adoquin-2');
+  const pill = <span className="tab-pill" aria-hidden />;
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-adoquin text-on-adoquin lg:hidden" aria-label="Principal">
       <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${primary.length + 1}, minmax(0, 1fr))` }}>
         {primary.map((i) => (
-          <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => tab(isActive)}>{i.icon}{i.label}</NavLink>
+          <NavLink key={i.to} to={i.to} end={i.to === '/'} style={toneVar(i.tone)} className={({ isActive }) => tab(isActive)}>
+            <span className="tab-icon">{pill}{i.icon}</span><span className="max-w-full truncate px-1">{i.label}</span>
+          </NavLink>
         ))}
-        <NavLink to="/mas" className={() => tab(!onPrimary)} aria-current={!onPrimary ? 'page' : undefined}><Menu className="size-5" aria-hidden />Más</NavLink>
+        <NavLink to="/mas" style={toneVar(TONE.sistema)} className={() => tab(!onPrimary)} aria-current={!onPrimary ? 'page' : undefined}>
+          <span className="tab-icon">{pill}<Menu className="size-5" aria-hidden /></span>Más
+        </NavLink>
       </div>
     </nav>
   );
@@ -190,6 +208,7 @@ export function MorePage() {
   const { user, isAdmin, signOut } = useActive();
   const primary = new Set(usePrimary(isAdmin).map((i) => i.to));
   const groups = useNav(isAdmin).map((g) => ({ ...g, items: g.items.filter((i) => !primary.has(i.to)) })).filter((g) => g.items.length);
+  const [editing, setEditing] = useState(false);
   return (
     <div className="mx-auto max-w-xl">
       <div className="mb-6 flex items-center gap-3">
@@ -206,8 +225,8 @@ export function MorePage() {
             <ul className="divide-y divide-line/70 overflow-hidden rounded-2xl bg-white ring-1 ring-line/70">
               {g.items.map((i) => (
                 <li key={i.to}>
-                  <NavLink to={i.to} className="flex min-h-14 items-center gap-3.5 px-4 text-[16px] font-medium active:bg-cal">
-                    <span className="text-facade-deep">{i.icon}</span>
+                  <NavLink to={i.to} style={toneVar(i.tone)} className="flex min-h-14 items-center gap-3.5 px-4 text-[16px] font-medium active:bg-cal">
+                    <span className="tone-chip">{i.icon}</span>
                     <span className="flex-1">{i.label}</span>
                     <ChevronRight className="size-5 text-ink-3" aria-hidden />
                   </NavLink>
@@ -216,6 +235,10 @@ export function MorePage() {
             </ul>
           </section>
         ))}
+        <button onClick={() => setEditing(true)} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white font-semibold ring-1 ring-line/70 active:bg-cal lg:hidden">
+          <LayoutGrid className="size-5" aria-hidden />Editar pestañas de abajo
+        </button>
+        <TabsEditor open={editing} onClose={() => setEditing(false)} />
         <button onClick={signOut} className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white font-semibold text-bad ring-1 ring-line/70 active:bg-cal">
           <LogOut className="size-5" aria-hidden />Cerrar sesión
         </button>
@@ -238,10 +261,70 @@ export function Shell() {
         <PasskeyOffer />
         {isAdmin && <ArchivePrompt />}
         <main className={clsx('flex-1 pb-24 lg:pb-8', fullBleed ? '' : 'mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8')}>
-          <PunchGate><Outlet /></PunchGate>
+          {/* La barra y el menú se quedan; solo el contenido entra con un fundido corto. */}
+          <div key={loc.pathname} className="page-in">
+            <Suspense fallback={<BootScreen />}><PunchGate><Outlet /></PunchGate></Suspense>
+          </div>
         </main>
       </div>
       <BottomBar />
     </div>
+  );
+}
+
+/** Escoger y ordenar las pestañas de abajo (cada quien las suyas; se guarda en su perfil). */
+function TabsEditor({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { user, isAdmin } = useActive();
+  const toast = useToast();
+  const current = usePrimary(isAdmin);
+  const all = useNav(isAdmin).flatMap((g) => g.items);
+  const [sel, setSel] = useState<string[]>([]);
+  useEffect(() => { if (open) setSel(current.map((i) => i.to)); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const item = (to: string) => all.find((i) => i.to === to)!;
+  const move = (k: number) => setSel((s) => { const n = [...s]; [n[k - 1], n[k]] = [n[k], n[k - 1]]; return n; });
+  async function save(tabs: string[] | undefined) {
+    await db.users.update(user.id, { prefs: { ...user.prefs, tabs } });
+    toast(tabs ? 'Pestañas guardadas' : 'Pestañas como al principio');
+    onClose();
+  }
+  const row = 'flex min-h-14 items-center gap-3 px-4';
+  return (
+    <Sheet open={open} onClose={onClose} title="Pestañas de abajo"
+      footer={<div className="flex flex-col gap-2 sm:flex-row-reverse">
+        <Button size="lg" disabled={!sel.length} onClick={() => save(sel)}>Guardar</Button>
+        <Button size="lg" variant="ghost" onClick={() => save(undefined)}>Volver a las de siempre</Button>
+      </div>}>
+      <div className="flex flex-col gap-5 px-5 py-4">
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-ink-2">En la barra ({sel.length} de {MAX_TABS}) · lo demás queda en "Más"</h3>
+          <ul className="divide-y divide-line/70 overflow-hidden rounded-2xl bg-white ring-1 ring-line/70">
+            {sel.map((to, k) => { const i = item(to); return (
+              <li key={to} className={row} style={toneVar(i.tone)}>
+                <span className="tone-chip">{i.icon}</span>
+                <span className="flex-1 font-medium">{i.label}</span>
+                <button onClick={() => move(k)} disabled={k === 0} className="grid size-10 place-items-center rounded-lg text-ink-2 disabled:opacity-30" aria-label={`Subir ${i.label}`}><ArrowUp className="size-5" /></button>
+                <button onClick={() => setSel((s) => s.filter((x) => x !== to))} className="grid size-10 place-items-center rounded-lg text-ink-2" aria-label={`Quitar ${i.label}`}><X className="size-5" /></button>
+              </li>); })}
+            {!sel.length && <li className={clsx(row, 'text-ink-3')}>Añade al menos una.</li>}
+          </ul>
+        </section>
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-ink-2">Puedes añadir</h3>
+          <ul className="divide-y divide-line/70 overflow-hidden rounded-2xl bg-white ring-1 ring-line/70">
+            {all.filter((i) => !sel.includes(i.to)).map((i) => (
+              <li key={i.to} style={toneVar(i.tone)}>
+                <button onClick={() => setSel((s) => [...s, i.to])} disabled={sel.length >= MAX_TABS}
+                  className={clsx(row, 'w-full text-left disabled:opacity-40')} aria-label={`Añadir ${i.label}`}>
+                  <span className="tone-chip">{i.icon}</span>
+                  <span className="flex-1 font-medium">{i.label}</span>
+                  <Plus className="size-5 text-ink-2" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {sel.length >= MAX_TABS && <p className="mt-2 text-sm text-ink-2">Caben {MAX_TABS}. Quita una para añadir otra.</p>}
+        </section>
+      </div>
+    </Sheet>
   );
 }

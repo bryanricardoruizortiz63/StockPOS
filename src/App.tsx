@@ -1,4 +1,6 @@
 import { BootScreen } from './components/BootScreen';
+import { afterBoot, hideBoot } from './lib/boot';
+import { registerSW } from 'virtual:pwa-register';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from './lib/session';
@@ -17,27 +19,43 @@ import { MfaPage } from './pages/Mfa';
 import { PosPage } from './pages/Pos';
 import { VerifyPage } from './pages/Verify';
 
-const InventoryPage = lazy(() => import('./pages/Inventory'));
-const ProductPage = lazy(() => import('./pages/Product'));
-const TransferPage = lazy(() => import('./pages/Transfer'));
-const ShiftPage = lazy(() => import('./pages/Shift'));
-const ShiftsPage = lazy(() => import('./pages/Shifts'));
-const PunchPage = lazy(() => import('./pages/Punch'));
-const PunchesPage = lazy(() => import('./pages/Punches'));
-const KioskPage = lazy(() => import('./pages/Kiosk'));
-const MySchedulePage = lazy(() => import('./pages/MySchedule'));
-const SchedulesPage = lazy(() => import('./pages/Schedules'));
-const PayrollPage = lazy(() => import('./pages/Payroll'));
-const EmployeesPage = lazy(() => import('./pages/Employees'));
-const DocumentsPage = lazy(() => import('./pages/Documents'));
-const CertificationsPage = lazy(() => import('./pages/Certifications'));
-const ReportsPage = lazy(() => import('./pages/Reports'));
-const StoresPage = lazy(() => import('./pages/Stores'));
-const SettingsPage = lazy(() => import('./pages/Settings'));
-const PreferencesPage = lazy(() => import('./pages/Preferences'));
-const OutboxPage = lazy(() => import('./pages/Outbox'));
-const NoticesPage = lazy(() => import('./pages/Notices'));
-const CustomersPage = lazy(() => import('./pages/Customers'));
+// Cada pantalla es un archivo aparte; después de abrir se bajan todas en segundo plano para que
+// cambiar de pestaña sea inmediato.
+const pageLoaders: (() => Promise<unknown>)[] = [];
+function page<T extends React.ComponentType<object>>(load: () => Promise<{ default: T }>) {
+  pageLoaders.push(load);
+  return lazy(load);
+}
+let prefetched = false;
+function prefetchPages() {
+  if (prefetched) return; prefetched = true;
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 300));
+  // De una en una para no competir con lo que la persona está haciendo.
+  const next = (i: number) => { if (i < pageLoaders.length) idle(() => { void pageLoaders[i]().catch(() => undefined).finally(() => next(i + 1)); }); };
+  next(0);
+}
+
+const InventoryPage = page(() => import('./pages/Inventory'));
+const ProductPage = page(() => import('./pages/Product'));
+const TransferPage = page(() => import('./pages/Transfer'));
+const ShiftPage = page(() => import('./pages/Shift'));
+const ShiftsPage = page(() => import('./pages/Shifts'));
+const PunchPage = page(() => import('./pages/Punch'));
+const PunchesPage = page(() => import('./pages/Punches'));
+const KioskPage = page(() => import('./pages/Kiosk'));
+const MySchedulePage = page(() => import('./pages/MySchedule'));
+const SchedulesPage = page(() => import('./pages/Schedules'));
+const PayrollPage = page(() => import('./pages/Payroll'));
+const EmployeesPage = page(() => import('./pages/Employees'));
+const DocumentsPage = page(() => import('./pages/Documents'));
+const CertificationsPage = page(() => import('./pages/Certifications'));
+const ReportsPage = page(() => import('./pages/Reports'));
+const StoresPage = page(() => import('./pages/Stores'));
+const SettingsPage = page(() => import('./pages/Settings'));
+const PreferencesPage = page(() => import('./pages/Preferences'));
+const OutboxPage = page(() => import('./pages/Outbox'));
+const NoticesPage = page(() => import('./pages/Notices'));
+const CustomersPage = page(() => import('./pages/Customers'));
 
 
 function AdminOnly({ children }: { children: ReactNode }) {
@@ -63,6 +81,13 @@ export function App() {
     needsSetup().then((n) => setSetUp(!n)).catch(() => setSetUp(true));
   }, [user]);
 
+  const loading = !ready || setUp === null || kiosk === undefined;
+  useEffect(() => { if (!loading) hideBoot(); }, [loading]);
+  // El modo sin internet (service worker) baja ~3 MB: se prepara cuando la app ya se ve, no antes.
+  useEffect(() => { afterBoot(() => setTimeout(() => registerSW({ immediate: true }), 1500)); }, []);
+  // Con la sesión abierta, bajar las demás pantallas para que cambiar de pestaña sea inmediato.
+  useEffect(() => { if (user) afterBoot(() => setTimeout(prefetchPages, 800)); }, [user]);
+
   if (loc.pathname === '/verificar' && !user) return <VerifyPage standalone />;
   // Tableta autorizada en modo reloj: no necesita sesión y vuelve sola al reloj si se reinicia.
   if (kiosk && (clock || loc.pathname === '/reloj')) {
@@ -70,7 +95,7 @@ export function App() {
       onExit={() => { openClock(false); if (loc.pathname === '/reloj') navigate('/', { replace: true }); }} />;
   }
   if (CLOUD && license && !license.ok) return <LicenseBlocked message={license.message} onSignOut={user ? signOut : undefined} />;
-  if (!ready || setUp === null || kiosk === undefined) return <BootScreen />;
+  if (loading) return <BootScreen />;
   if (!setUp) return <SetupPage onDone={() => setSetUp(true)} />;
   if (!user) return <LoginPage kiosk={kiosk ?? undefined} onClock={() => openClock(true)} />;
   if (mfaPending) return <MfaPage />;
@@ -78,7 +103,7 @@ export function App() {
 
   const A = (el: ReactNode) => <AdminOnly>{el}</AdminOnly>;
   return (
-    <Suspense fallback={<BootScreen inline />}>
+    <Suspense fallback={<BootScreen />}>
       <Routes>
         <Route path="/kiosko" element={A(<KioskPage />)} />
         <Route element={<Shell />}>
