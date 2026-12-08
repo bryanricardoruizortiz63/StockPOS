@@ -7,7 +7,7 @@ import { money } from './money';
 import { notify, queueMail } from './notify';
 import { formalMail } from './email';
 import { ensurePin } from './pins';
-import { signedByFor } from './signature';
+import { signedByFor, signerFor } from './signature';
 import { draftPayStub, saveIssuedStub, type PayStubDraft } from './payroll';
 import { punchesBetween, PUNCH_LABEL } from './timeclock';
 import { fmtDate, fmtDateTime, fmtTime, uid } from './util';
@@ -153,7 +153,7 @@ export async function issuePayroll(drafts: PayStubDraft[], store: Store, by: Use
     const stub = await saveIssuedStub(d, doc.id);
     issued.push(stub);
     const pin = await ensurePin(emp.id);
-    const pdf = await buildPdf({ title: 'Talonario de pago', subtitle: `${emp.name} · ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}`, storeName: store.name, blocks: payStubBlocks(stub, emp), doc, signers: signersOf(signedBy), password: pin });
+    const pdf = await buildPdf({ title: 'Talonario de pago', subtitle: `${emp.name} · ${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}`, storeName: store.name, blocks: payStubBlocks(stub, emp), doc, signers: signersOf(await signerFor(signedBy)), password: pin });
     const period = `del ${fmtDate(d.periodStart, { dateStyle: 'long' })} al ${fmtDate(d.periodEnd, { dateStyle: 'long' })}`;
     await queueMail({
       to: emp.email, subject: `Talonario de pago disponible — ${store.name}`,
@@ -177,7 +177,7 @@ export async function payStubPdf(stub: PayStub, opts: { protect?: boolean } = { 
   const [emp, doc, store] = await Promise.all([db.users.get(stub.employeeId), db.docs.get(stub.docId), db.stores.get(stub.storeId)]);
   if (!emp) throw new Error('Empleado no encontrado');
   const pin = opts.protect ? await ensurePin(emp.id) : undefined;
-  const signedBy = (doc?.payload as { signedBy?: SignedBy } | undefined)?.signedBy;
+  const signedBy = await signerFor((doc?.payload as { signedBy?: SignedBy } | undefined)?.signedBy);
   return buildPdf({ title: 'Talonario de pago', subtitle: `${emp.name} · ${fmtDate(stub.periodStart)} – ${fmtDate(stub.periodEnd)}`, storeName: store?.name, blocks: payStubBlocks(stub, emp), doc, signers: signersOf(signedBy), password: pin });
 }
 
@@ -220,10 +220,11 @@ export async function approveCertification(req: CertRequest, admin: User) {
 export async function certificationPdf(doc: SignedDoc) {
   const p = doc.payload as { body: string; addressee: string; approvedBy: string; signedBy?: SignedBy };
   const [store, admin] = await Promise.all([doc.storeId ? db.stores.get(doc.storeId) : undefined, db.users.get(p.approvedBy)]);
+  const signedBy = await signerFor(p.signedBy ?? (admin ? { userId: admin.id, name: admin.name, title: admin.position, at: doc.createdAt } : undefined));
   return buildPdf({
     title: 'Certificación de empleo', subtitle: fmtDate(doc.createdAt, { dateStyle: 'long' }), storeName: store?.name,
     blocks: [{ type: 'text', text: `${p.addressee || 'A quien pueda interesar'}:` }, { type: 'text', text: p.body }],
-    signers: [p.signedBy ? { name: p.signedBy.name, title: p.signedBy.title, image: p.signedBy.image, label: store?.name }
+    signers: [signedBy ? { name: signedBy.name, title: signedBy.title, image: signedBy.image, label: store?.name }
       : { name: admin?.name ?? 'Administrador', title: admin?.position, label: store?.name }], doc,
   });
 }
