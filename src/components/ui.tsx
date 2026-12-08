@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { Eye, EyeOff, Loader2, X } from 'lucide-react';
+import { ChevronLeft, Eye, EyeOff, Loader2, X } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { clsx, uses12h } from '../lib/util';
 import { money, toCents } from '../lib/money';
 
@@ -173,8 +174,34 @@ export function Sheet({ open, onClose, title, children, wide, footer }: { open: 
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+/** Pantallas que viven dentro de otra: el botón de volver lleva su nombre. */
+const PARENTS: [RegExp, string, string][] = [
+  [/^\/inventario\/.+/, '/inventario', 'Inventario'],
+  [/^\/turnos\/.+/, '/turnos', 'Cierres de turno'],
+];
+
+/**
+ * "Volver" en todas las pantallas: regresa a donde estabas; si se abrió directo (sin historial),
+ * va a la pantalla de arriba o al menú "Más".
+ */
+export function BackLink({ className }: { className?: string }) {
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  const parent = PARENTS.find(([re]) => re.test(pathname));
+  const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+  const label = parent?.[2] ?? 'Atrás';
   return (
+    <button type="button" onClick={() => (canGoBack ? nav(-1) : nav(parent?.[1] ?? '/mas'))}
+      className={clsx('-ml-2 mb-2 inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-[15px] font-semibold text-ink-2 hover:text-ink active:bg-cal-2', className)}>
+      <ChevronLeft className="size-5" aria-hidden />{label}
+    </button>
+  );
+}
+
+export function PageHeader({ title, description, actions, back = true }: { title: string; description?: ReactNode; actions?: ReactNode; back?: boolean }) {
+  return (
+    <>
+    {back && <BackLink />}
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-[-0.01em] text-balance sm:text-[28px]">{title}</h1>
@@ -182,6 +209,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { saleCustomer } from '../lib/customers';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ClipboardCheck, Download } from 'lucide-react';
+import { ClipboardCheck, Download } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { shiftReportPdf, shiftTotals } from '../lib/flows';
@@ -76,7 +76,6 @@ function ShiftDetail({ id }: { id: string }) {
 
   return (
     <>
-      <Link to="/turnos" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Cierres de turno</Link>
       <PageHeader title={`Turno de ${emp?.name ?? '—'}`} description={`${fmtDateTime(s.openedAt)}${s.closedAt ? ` – ${fmtDateTime(s.closedAt)}` : ' · abierto'}`}
         actions={<Button variant="secondary" onClick={download} icon={<Download className="size-4" />}>Descargar PDF</Button>} />
       <Panel className="grid grid-cols-2 gap-6 p-5 md:grid-cols-4">
