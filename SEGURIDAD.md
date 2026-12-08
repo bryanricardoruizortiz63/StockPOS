@@ -50,3 +50,9 @@ La app anota sus propias fallas en el servidor:
 - Se borran solos a los 90 días.
 
 La versión publicada sale al final de la página "Más" para saber de qué versión es cada error.
+
+## Entrar con Face ID / huella (passkeys)
+- Cada equipo guarda una llave privada que nunca sale de él; el servidor (función `passkey`) solo guarda la llave pública (`public.passkeys`, sin acceso desde la app: RLS sin reglas).
+- El servidor verifica el reto (de un solo uso, vence en 2 minutos), el origen, que se usó Face ID / huella (bandera UV), la firma y el contador antes de abrir la sesión.
+- Las passkeys están atadas al dominio. Si la app se muda (p. ej. a Cloudflare), hay que añadir el origen nuevo en `ORIGINS` o en el secreto `PASSKEY_ORIGINS`, y cada quien la activa de nuevo.
+- Los administradores siguen con la verificación diaria del Authenticator aunque entren con Face ID.

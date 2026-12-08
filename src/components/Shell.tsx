@@ -15,6 +15,7 @@ import { thisKiosk } from '../lib/kioskDevice';
 import { CLOUD } from '../lib/config';
 import { APP_VERSION } from '../lib/errorlog';
 import { InstallHint } from './InstallHint';
+import { PasskeyOffer } from './Passkeys';
 
 interface NavItem { to: string; label: string; icon: ReactNode; admin?: boolean; employee?: boolean; mobile?: boolean }
 
@@ -234,6 +235,7 @@ export function Shell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <FacadeBand />
         <InstallHint />
+        <PasskeyOffer />
         {isAdmin && <ArchivePrompt />}
         <main className={clsx('flex-1 pb-24 lg:pb-8', fullBleed ? '' : 'mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8')}>
           <PunchGate><Outlet /></PunchGate>

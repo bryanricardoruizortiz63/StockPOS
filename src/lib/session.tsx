@@ -8,7 +8,7 @@ import type { Store, User } from './types';
 import { supabase, licenseStatus, type License } from './cloud';
 import { cloudSignOut, currentAal, loadProfile, mfaDoneToday } from './cloudAuth';
 import { startSync, syncNow } from './sync';
-import { DEFAULT_TZ, setTimePrefs } from './util';
+import { dayKey, DEFAULT_TZ, setTimePrefs } from './util';
 import { setErrorContext } from './errorlog';
 import { PendingSignOut } from '../components/PendingSignOut';
 
@@ -29,10 +29,15 @@ interface SessionValue {
 const Ctx = createContext<SessionValue | null>(null);
 const KEY = 'stockpos.session';
 
-function readSession(): { userId?: string; storeId?: string } {
+type Sess = { userId?: string; storeId?: string; /** Día de trabajo en que entró (ver workDay). */ day?: string };
+
+/** Día de trabajo: cambia a las 4:00 a. m. (hora de la tienda) para no sacar a nadie a medianoche. */
+export const workDay = (now = Date.now()) => dayKey(now - 4 * 3600_000);
+
+function readSession(): Sess {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
 }
-function writeSession(v: { userId?: string; storeId?: string }) {
+function writeSession(v: Sess) {
   try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* modo privado */ }
 }
 
@@ -96,10 +101,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // Cerrar sesión borra los datos del equipo: si queda algo sin subir, se avisa en vez de salir.
   const [blocked, setBlocked] = useState(0);
-  const finishSignOut = useCallback(async (discard: boolean) => {
+  const finishSignOut = useCallback(async (discard: boolean, quiet = false) => {
     if (CLOUD) {
       const left = await cloudSignOut(discard);
-      if (left > 0) { setBlocked(left); return; }
+      if (left > 0) { if (!quiet) setBlocked(left); return; }
     }
     setBlocked(0);
     setSess({});
@@ -112,13 +117,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (user && user.active === false) void finishSignOut(true);
   }, [user, finishSignOut]);
 
+  // Empleados: la sesión dura un día de trabajo. Al día siguiente hay que volver a entrar
+  // (con Face ID / huella es un toque). Si hay cambios sin subir, espera a poder subirlos.
+  const isEmployee = !!user && user.role !== 'admin';
+  useEffect(() => {
+    if (!CLOUD || !isEmployee) return;
+    let busy = false;
+    const check = () => {
+      if (busy || readSession().day === workDay()) return;
+      busy = true;
+      void finishSignOut(false, true).finally(() => { busy = false; });
+    };
+    check();
+    const t = setInterval(check, 60_000);
+    const onShow = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onShow); };
+  }, [isEmployee, finishSignOut]);
+
   // Pedir al navegador que no borre los datos guardados (ventas sin internet) para liberar espacio.
   useEffect(() => {
     if (user) void navigator.storage?.persist?.().catch(() => false);
   }, [user]);
 
   const signIn = useCallback((u: User) => {
-    const v = { userId: u.id, storeId: u.storeIds[0] };
+    const v = { userId: u.id, storeId: u.storeIds[0], day: workDay() };
     setSess(v);
     writeSession(v);
     if (CLOUD) { void currentAal().then(setAal); void syncNow(); }

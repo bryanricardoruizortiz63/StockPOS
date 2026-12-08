@@ -3,6 +3,7 @@ import { db, FROM_SERVER, resetLocalDb } from './db';
 import { clearSyncMarks, pendingChanges, stopSync, pushPending } from './sync';
 import { dayKey } from './util';
 import type { User } from './types';
+import { signInWithAccountPasskey } from './webauthn';
 
 /** Autenticación en la nube (Supabase Auth). Contraseñas y MFA las guarda Supabase, no el dispositivo. */
 
@@ -25,7 +26,19 @@ export async function cloudSignIn(email: string, password: string): Promise<User
     if (error && /fetch|network/i.test(error.message)) throw new Error('Sin conexión. Para entrar la primera vez necesitas internet.');
     throw new Error('Correo o contraseña incorrectos.');
   }
-  const profile = await loadProfile(data.user.id);
+  return finishSignIn(data.user.id);
+}
+
+/** Entrar con Face ID / huella: el servidor verifica la firma del equipo y entrega la sesión. */
+export async function cloudPasskeySignIn(): Promise<User> {
+  const t = await signInWithAccountPasskey();
+  const { data, error } = await supabase.auth.setSession(t);
+  if (error || !data.user) throw new Error('No se pudo abrir la sesión. Intenta de nuevo.');
+  return finishSignIn(data.user.id);
+}
+
+async function finishSignIn(uid: string): Promise<User> {
+  const profile = await loadProfile(uid);
   if (!profile) {
     await supabase.auth.signOut({ scope: 'local' });
     throw new Error('Tu cuenta no tiene acceso a StockPOS, o el período de prueba terminó.');
