@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { APP_VERSION, isStaleChunk, reportError } from '../lib/errorlog';
+import { hideBoot } from '../lib/boot';
 
 const RELOAD_KEY = 'stockpos:recarga-version';
 
@@ -23,6 +24,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
 
   render() {
     if (!this.state.failed) return this.props.children;
+    hideBoot();
     return (
       <div className="grid min-h-dvh place-items-center bg-cal p-6">
         <div className="max-w-sm rounded-2xl bg-white p-6 text-center ring-1 ring-line/70">

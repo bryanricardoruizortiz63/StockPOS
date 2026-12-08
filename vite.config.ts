@@ -16,6 +16,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // se registra desde App, cuando la pantalla de carga ya se fue
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'StockPOS',
@@ -23,7 +24,7 @@ export default defineConfig({
         description: 'Inventario, punto de venta, ponches y nómina',
         lang: 'es-PR',
         theme_color: '#2b3a52',
-        background_color: '#f6f4ef',
+        background_color: '#2b3a52',
         display: 'standalone',
         orientation: 'any',
         start_url: base,

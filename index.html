@@ -12,6 +12,8 @@
     <style>
       /* Pantalla de carga: el código de barras del ícono y una línea de escáner que lo lee. */
       .boot { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; background: #2b3a52; color: #f6f4ef; font-family: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      #boot { transition: opacity .32s ease, visibility .32s; }
+      #boot.boot-out { opacity: 0; visibility: hidden; }
       .boot-code { width: 104px; height: auto; overflow: visible; }
       .boot-bars { fill: #f6f4ef; }
       .boot-bars rect { animation: boot-read 1.8s cubic-bezier(.65,0,.35,1) infinite; }
@@ -39,8 +41,7 @@
     </style>
   </head>
   <body>
-    <div id="root">
-    <div class="boot" role="status" aria-live="polite">
+    <div id="boot" class="boot" role="status" aria-live="polite">
       <svg class="boot-code" viewBox="96 104 320 304" aria-hidden="true">
         <g class="boot-bars"><rect x="96" y="120" width="48" height="272" rx="8"/><rect x="168" y="120" width="24" height="272" rx="6"/><rect x="216" y="120" width="56" height="272" rx="8"/><rect x="296" y="120" width="24" height="272" rx="6"/><rect x="344" y="120" width="72" height="272" rx="8"/></g>
         <g class="boot-beam"><rect x="88" y="-16" width="336" height="32" class="boot-glow"/><rect x="88" y="-3" width="336" height="6" rx="3" class="boot-line"/></g>
@@ -48,7 +49,7 @@
       <p class="boot-word">Stock<b>POS</b></p>
       <p class="boot-msg">Cargando…</p>
     </div>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

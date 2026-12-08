@@ -1,11 +1,14 @@
+import { bootVisible } from '../lib/boot';
+
 /**
- * Pantalla de carga con la identidad de StockPOS: el código de barras del ícono y una línea de
- * escáner que lo recorre. Es el mismo marcado que trae index.html antes de que cargue la app, así
- * que el paso de uno al otro no parpadea. Los estilos están en index.html.
+ * Cargando dentro de la app: el código de barras del ícono con la línea de escáner, en pequeño.
+ * Al abrir la app no se pinta nada aquí: la pantalla completa de index.html (#boot) sigue encima.
+ * Los estilos están en index.html.
  */
-export function BootScreen({ inline }: { inline?: boolean }) {
+export function BootScreen() {
+  if (bootVisible()) return null;
   return (
-    <div className={inline ? 'boot boot-inline' : 'boot'} role="status" aria-live="polite">
+    <div className="boot boot-inline" role="status" aria-live="polite">
       <svg className="boot-code" viewBox="96 104 320 304" aria-hidden="true">
         <g className="boot-bars">
           <rect x="96" y="120" width="48" height="272" rx="8" /><rect x="168" y="120" width="24" height="272" rx="6" />
@@ -17,7 +20,6 @@ export function BootScreen({ inline }: { inline?: boolean }) {
           <rect x="88" y="-3" width="336" height="6" rx="3" className="boot-line" />
         </g>
       </svg>
-      <p className="boot-word">Stock<b>POS</b></p>
       <p className="boot-msg">Cargando…</p>
     </div>
   );

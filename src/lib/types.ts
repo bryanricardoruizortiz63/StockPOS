@@ -53,6 +53,8 @@ export interface User {
 export interface UserPrefs {
   /** true = 12 horas (por defecto); false = 24 horas. */
   hour12?: boolean;
+  /** Pestañas de la barra de abajo en el teléfono (rutas, en orden). Vacío = las de siempre. */
+  tabs?: string[];
 }
 
 export interface Passkey {
