@@ -5,7 +5,7 @@ import { Coffee, LogIn } from 'lucide-react';
 import { useActive } from '../lib/session';
 import { lastPunch, workStateOf } from '../lib/timeclock';
 import { fmtTime } from '../lib/util';
-import { Button } from './ui';
+import { BackLink, Button } from './ui';
 
 /** Lo que un empleado puede abrir sin haber ponchado. */
 const OPEN = ['/ponchar', '/horario', '/documentos', '/avisos', '/verificar', '/preferencias', '/mas'];
@@ -24,6 +24,8 @@ export function PunchGate({ children }: { children: ReactNode }) {
   if (state === 'in') return <>{children}</>;
   const onBreak = state === 'break';
   return (
+    <>
+    {loc.pathname !== '/' && <BackLink />}
     <div className="mx-auto flex max-w-md flex-col items-center px-4 pt-16 text-center">
       <div className="grid size-16 place-items-center rounded-2xl bg-facade-wash text-facade-deep">
         {onBreak ? <Coffee className="size-8" /> : <LogIn className="size-8" />}
@@ -36,5 +38,6 @@ export function PunchGate({ children }: { children: ReactNode }) {
       </p>
       <Link to="/ponchar" className="mt-6"><Button size="lg">{onBreak ? 'Ponchar regreso de break' : 'Ponchar entrada'}</Button></Link>
     </div>
+    </>
   );
 }

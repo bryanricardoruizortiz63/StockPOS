@@ -17,7 +17,7 @@ import { APP_VERSION } from '../lib/errorlog';
 import { InstallHint } from './InstallHint';
 import { PasskeyOffer } from './Passkeys';
 import { BootScreen } from './BootScreen';
-import { Button, Sheet } from './ui';
+import { BackLink, Button, Sheet } from './ui';
 import { useToast } from './toast';
 
 interface NavItem { to: string; label: string; icon: ReactNode; tone: string; admin?: boolean; employee?: boolean; mobile?: boolean }
@@ -106,7 +106,10 @@ function FacadeBand() {
   const shift = useLiveQuery(() => db.shifts.where('employeeId').equals(user.id).filter((s) => !s.closedAt && s.storeId === store.id).first(), [user.id, store.id]);
   const unread = useLiveQuery(() => db.notices.filter((n) => !n.read && (isAdmin ? n.forRole === 'admin' : n.userId === user.id)).count(), [user.id, isAdmin]) ?? 0;
   return (
-    <header className="facade-band pt-safe sticky top-0 z-30 text-ink">
+    <>
+    {/* En el teléfono va fijo (no "sticky"): así iOS lo pinta nítido detrás de la hora y la batería
+        en vez de aplicarle el difuminado que pone al contenido que pasa por debajo. */}
+    <header className="facade-band pt-safe sticky top-0 z-30 text-ink max-lg:fixed max-lg:inset-x-0">
       <div className="flex h-14 items-center gap-3 px-4 lg:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <StoreIcon className="size-5 shrink-0" aria-hidden />
@@ -126,6 +129,8 @@ function FacadeBand() {
         </button>
       </div>
     </header>
+    <div className="pt-safe box-content h-14 lg:hidden" aria-hidden />
+    </>
   );
 }
 
@@ -211,6 +216,7 @@ export function MorePage() {
   const [editing, setEditing] = useState(false);
   return (
     <div className="mx-auto max-w-xl">
+      <BackLink />
       <div className="mb-6 flex items-center gap-3">
         <div className="grid size-12 shrink-0 place-items-center rounded-full bg-facade text-lg font-bold text-ink">{user.name.slice(0, 1).toUpperCase()}</div>
         <div className="min-w-0">

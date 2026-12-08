@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, PackagePlus, Plus, ScanBarcode, Trash2 } from 'lucide-react';
+import { PackagePlus, Plus, ScanBarcode, Trash2 } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { adjustStock, effectiveThreshold, findByBarcode, saveProduct } from '../lib/inventory';
@@ -93,7 +93,6 @@ export default function ProductPage() {
 
   return (
     <form onSubmit={save} className="mx-auto max-w-2xl">
-      <button type="button" onClick={() => nav(-1)} className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"><ArrowLeft className="size-4" />Inventario</button>
       <PageHeader title={editing ? loaded!.description : 'Nuevo producto'} description={editing ? undefined : 'Los campos sin “(opcional)” son obligatorios.'} />
 
       {editing && (
