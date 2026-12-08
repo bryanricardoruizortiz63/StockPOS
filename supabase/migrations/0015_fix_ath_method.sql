@@ -77,7 +77,7 @@ begin
     if ref !~ '^[A-Za-z0-9-]{6,40}$' then raise exception 'Número de referencia de ATH Móvil inválido' using errcode = '22023'; end if;
     if exists (select 1 from public.sales s where s.store_id = new.store_id and s.id <> new.id
                and s.data->>'method' = 'athmovil' and btrim(s.data->>'paymentRef') = ref and coalesce(s.data->>'status', '') <> 'voided') then
-      raise exception 'Esa referencia de ATH Móvil ya se usó en otra venta' using errcode = '23505';
+      raise exception 'Esa referencia de ATH Móvil ya se usó en otra venta' using errcode = '22023';
     end if;
   end if;
 
