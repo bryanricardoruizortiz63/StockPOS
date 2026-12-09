@@ -17,6 +17,8 @@ export function PullToRefresh() {
   const busy = useRef(false);
 
   useEffect(() => {
+    // Al actualizar, la página queda arriba del todo (iOS a veces la deja corrida tras el rebote).
+    const toTop = () => requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
     const blocked = () => busy.current || window.scrollY > 0 || !!document.querySelector('dialog[open]');
     // Dentro de una lista con su propio scroll que no está arriba del todo, el dedo mueve esa lista.
     const innerScrolled = (el: EventTarget | null) => {
@@ -45,13 +47,15 @@ export function PullToRefresh() {
       setPull((p) => {
         if (p >= TRIGGER && !busy.current) {
           busy.current = true; setLoading(true);
+          toTop();
           const t0 = Date.now();
           void syncNow().catch(() => undefined).finally(() => {
             // Que se vea al menos una pasada del escáner aunque el servidor conteste rápido.
-            setTimeout(() => { busy.current = false; setLoading(false); setPull(0); }, Math.max(0, 900 - (Date.now() - t0)));
+            setTimeout(() => { busy.current = false; setLoading(false); setPull(0); toTop(); }, Math.max(0, 900 - (Date.now() - t0)));
           });
           return TRIGGER;
         }
+        if (window.scrollY !== 0) toTop();
         return 0;
       });
     };
