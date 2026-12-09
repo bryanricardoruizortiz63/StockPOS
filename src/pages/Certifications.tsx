@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, FileText, X } from 'lucide-react';
+import { Check, FileText, RotateCcw, X } from 'lucide-react';
 import { db } from '../lib/db';
 import { useActive } from '../lib/session';
-import { approveCertification, denyCertification } from '../lib/flows';
+import { approveCertification, denyCertification, reopenCertification } from '../lib/flows';
 import { fmtDate } from '../lib/util';
 import type { CertRequest } from '../lib/types';
 import { Badge, Button, Empty, PageHeader, Panel } from '../components/ui';
@@ -23,8 +23,15 @@ export default function CertificationsPage() {
     try { await approveCertification(r, user); toast('Aprobada y enviada por email'); } catch (e) { toast(errMsg(e), 'bad'); } finally { setBusy(null); }
   }
   async function deny(r: CertRequest) {
-    const note = prompt('Razón (la verá el empleado):') ?? '';
-    await denyCertification(r, note);
+    const note = prompt('¿Por qué la rechazas? (lo verá el empleado)');
+    if (note === null) return; // canceló: no se rechaza
+    await denyCertification(r, note.trim());
+    toast('Solicitud rechazada', 'good', { label: 'Deshacer', run: () => void reopen(r, true) });
+  }
+  async function reopen(r: CertRequest, undo = false) {
+    setBusy(r.id);
+    try { await reopenCertification(r); toast(undo ? 'Rechazo deshecho: está pendiente otra vez' : 'Volvió a pendiente'); }
+    catch (e) { toast(errMsg(e), 'bad'); } finally { setBusy(null); }
   }
   return (
     <>
@@ -42,7 +49,12 @@ export default function CertificationsPage() {
                   <Button size="sm" variant="ghost" onClick={() => deny(r)} icon={<X className="size-4" />}>Rechazar</Button>
                   <Button size="sm" busy={busy === r.id} onClick={() => approve(r)} icon={<Check className="size-4" />}>Aprobar y enviar</Button>
                 </div>
-              ) : <Badge tone={r.status === 'approved' ? 'good' : 'bad'}>{r.status === 'approved' ? 'Aprobada' : 'Rechazada'}</Badge>}
+              ) : r.status === 'denied' ? (
+                <div className="flex items-center gap-2">
+                  <Badge tone="bad">Rechazada</Badge>
+                  <Button size="sm" variant="ghost" busy={busy === r.id} onClick={() => reopen(r)} icon={<RotateCcw className="size-4" />}>Volver a revisar</Button>
+                </div>
+              ) : <Badge tone="good">Aprobada</Badge>}
             </li>
           ))}</ul>
         )}

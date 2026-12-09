@@ -295,7 +295,12 @@ export function startSync() {
     windowHooked = true;
     window.addEventListener('online', () => { set({ online: true }); if (timer) void syncNow(); });
     window.addEventListener('offline', () => set({ online: false }));
-    document.addEventListener('visibilitychange', () => { if (timer && document.visibilityState === 'visible') void syncNow(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!timer || document.visibilityState !== 'visible') return;
+      // iOS corta la conexión en vivo cuando la app está en segundo plano: se vuelve a abrir.
+      if (channel && channel.state !== 'joined') { void supabase.removeChannel(channel); channel = undefined; subscribeRealtime(); }
+      void syncNow();
+    });
   }
   timer = setInterval(() => { void syncNow(); }, 5 * 60_000);
   void syncNow();

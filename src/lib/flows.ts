@@ -229,6 +229,12 @@ export async function certificationPdf(doc: SignedDoc) {
   });
 }
 
+/** Deshace un rechazo: la solicitud vuelve a "pendiente" y se avisa al empleado. */
+export async function reopenCertification(req: CertRequest) {
+  await db.certRequests.update(req.id, { status: 'pending', decidedAt: undefined, decisionNote: undefined });
+  await notify({ forRole: 'employee', userId: req.employeeId, title: 'Certificación en revisión otra vez', body: 'El administrador volvió a abrir tu solicitud.', link: '/documentos' });
+}
+
 export async function denyCertification(req: CertRequest, note: string) {
   await db.certRequests.update(req.id, { status: 'denied', decidedAt: Date.now(), decisionNote: note });
   await notify({ forRole: 'employee', userId: req.employeeId, title: 'Certificación no aprobada', body: note || 'Habla con tu administrador.', link: '/documentos' });
