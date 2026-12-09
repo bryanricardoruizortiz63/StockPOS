@@ -119,3 +119,10 @@ export function downloadBlob(blob: Blob, filename: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+
+/** Pone el color de fachada de la tienda en la app y en la barra de la hora del teléfono. */
+export function applyFacade(color: string) {
+  document.documentElement.dataset.facade = color;
+  const c = getComputedStyle(document.documentElement).getPropertyValue('--facade').trim();
+  if (c) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
+}

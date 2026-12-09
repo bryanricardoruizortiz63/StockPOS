@@ -56,3 +56,8 @@ La versión publicada sale al final de la página "Más" para saber de qué vers
 - El servidor verifica el reto (de un solo uso, vence en 2 minutos), el origen, que se usó Face ID / huella (bandera UV), la firma y el contador antes de abrir la sesión.
 - Las passkeys están atadas al dominio. Si la app se muda (p. ej. a Cloudflare), hay que añadir el origen nuevo en `ORIGINS` o en el secreto `PASSKEY_ORIGINS`, y cada quien la activa de nuevo.
 - Los administradores siguen con la verificación diaria del Authenticator aunque entren con Face ID.
+
+## Firma del patrono
+- Solo cada administrador puede guardar o cambiar su propia firma.
+- Cualquier usuario con perfil activo puede leerla (migración 0018), porque sale impresa en sus talonarios y certificaciones. Así se pinta también en documentos emitidos antes de guardar la firma.
+- El documento sellado no cambia: solo el dibujo del PDF usa la firma guardada cuando el documento no trae imagen.

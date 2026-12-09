@@ -15,6 +15,24 @@ export async function signedByFor(user: User): Promise<SignedBy> {
 }
 
 /**
+ * Firma que se pinta en el PDF. Si el documento se emitió sin imagen (antes de guardar la firma,
+ * o desde un equipo que todavía no la tenía), usa la firma guardada de quien lo firmó; si no se
+ * sabe quién, la del administrador más reciente. El documento sellado no cambia: solo el dibujo.
+ */
+export async function signerFor(signedBy?: SignedBy): Promise<SignedBy | undefined> {
+  if (signedBy?.image) return signedBy;
+  let sig = signedBy?.userId ? await db.signatures.get(signedBy.userId) : undefined;
+  if (!sig) sig = (await db.signatures.toArray()).filter((x) => x.image).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  if (!sig) return signedBy;
+  const same = !signedBy || signedBy.userId === sig.userId;
+  return {
+    userId: sig.userId, image: sig.image, at: signedBy?.at ?? Date.now(),
+    name: same ? (signedBy?.name ?? sig.name) : sig.name,
+    title: same ? (signedBy?.title ?? sig.title) : sig.title,
+  };
+}
+
+/**
  * Firma subida como foto: pasa a escala de grises, vuelve transparente el papel
  * y deja el trazo en tinta oscura. Devuelve un PNG recortado al trazo.
  */
