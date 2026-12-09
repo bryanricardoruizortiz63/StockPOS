@@ -17,6 +17,7 @@ import { APP_VERSION } from '../lib/errorlog';
 import { InstallHint } from './InstallHint';
 import { PasskeyOffer } from './Passkeys';
 import { BootScreen } from './BootScreen';
+import { PullToRefresh } from './PullToRefresh';
 import { BackLink, Button, Sheet } from './ui';
 import { useToast } from './toast';
 
@@ -270,6 +271,7 @@ export function Shell() {
         <FacadeBand />
         <InstallHint />
         <PasskeyOffer />
+        <PullToRefresh />
         {isAdmin && <ArchivePrompt />}
         <main className={clsx('flex-1 pb-24 lg:pb-8', fullBleed ? '' : 'mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8')}>
           {/* La barra y el menú se quedan; solo el contenido entra con un fundido corto. */}
