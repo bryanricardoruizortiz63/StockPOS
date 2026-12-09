@@ -31,15 +31,21 @@ export function PosPage() {
   // Cliente de la venta: null = falta preguntar; 'skip' = no quiso dar datos.
   const [customer, setCustomer] = useState<FoundCustomer | 'skip' | null>(null);
   const [askOpen, setAskOpen] = useState(false);
+  // Método de pago que se escogió antes de preguntar el cliente: al terminar ese paso se cobra.
+  const [afterAsk, setAfterAsk] = useState<PayMethod | null>(null);
 
   const products = useLiveQuery(() => db.products.where('storeId').equals(store.id).toArray(), [store.id]) ?? [];
   const shift = useLiveQuery(async () => (await currentShift(user.id, store.id)) ?? null, [user.id, store.id]);
 
   useEffect(() => { setCart([]); setCustomer(null); }, [store.id]);
-  // Al empezar cada venta (caja abierta, carrito vacío) se pide el teléfono si el admin lo activó.
-  useEffect(() => {
-    if (store.askCustomer && shift && customer === null && cart.length === 0 && pay == null) setAskOpen(true);
-  }, [store.askCustomer, shift, customer, cart.length, pay]);
+  // El teléfono del cliente (si el admin lo activó) se pide al tocar "Cobrar", no al abrir la caja:
+  // así no salta encima mientras la app carga o al volver a ella.
+  const startPay = (m: PayMethod) => {
+    setCartOpen(false);
+    if (store.askCustomer && customer === null) { setAfterAsk(m); setAskOpen(true); return; }
+    setPay(m);
+  };
+  const finishAsk = () => { setAskOpen(false); if (afterAsk) { setPay(afterAsk); setAfterAsk(null); } else search.current?.focus(); };
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean) as string[])].sort(), [products]);
   const shown = useMemo(() => {
@@ -99,7 +105,7 @@ export function PosPage() {
 
   const cloneCart = (inSheet = false) => (
     <CartPanel inSheet={inSheet} cart={cart} setQty={setQty} totals={totals} ivuRate={store.ivuRate} canPay={!!shift && cart.length > 0}
-      onPay={(m) => { setCartOpen(false); setPay(m); }} onClear={() => setCart([])}
+      onPay={startPay} onClear={() => setCart([])}
       customer={store.askCustomer || (customer && customer !== 'skip') ? customer : undefined}
       onCustomer={() => setAskOpen(true)} onClearCustomer={() => setCustomer('skip')} />
   );
@@ -203,8 +209,8 @@ export function PosPage() {
           onDone={() => { setCart([]); setCustomer(null); search.current?.focus(); }}
         />
       )}
-      <CustomerStep open={askOpen && pay == null} onDone={(c) => { setCustomer(c); setAskOpen(false); search.current?.focus(); }}
-        onSkip={() => { setCustomer((c) => c ?? 'skip'); setAskOpen(false); }} />
+      <CustomerStep open={askOpen && pay == null} onDone={(c) => { setCustomer(c); finishAsk(); }}
+        onSkip={() => { setCustomer((c) => c ?? 'skip'); finishAsk(); }} />
     </div>
   );
 }

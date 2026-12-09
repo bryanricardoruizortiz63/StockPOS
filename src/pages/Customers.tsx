@@ -107,7 +107,7 @@ export default function CustomersPage() {
       <Panel>
         {shown.length === 0 ? (
           <Empty icon={<UsersRound className="size-7" />} title={data.list.length ? 'Nadie coincide' : 'Aún no hay clientes'}>
-            {data.list.length ? 'Prueba con otro nombre o teléfono.' : 'Se registran en la caja al empezar una venta.'}
+            {data.list.length ? 'Prueba con otro nombre o teléfono.' : 'Se registran en la caja al cobrar.'}
           </Empty>
         ) : (
           <ul>{shown.map((c) => {
