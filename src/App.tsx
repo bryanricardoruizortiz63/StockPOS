@@ -94,7 +94,16 @@ export function App() {
   }, [loading, user, mfaPending, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // El modo sin internet (service worker) baja ~3 MB: se prepara cuando la app ya se ve, no antes.
-  useEffect(() => { afterBoot(() => setTimeout(() => registerSW({ immediate: true }), 1500)); }, []);
+  useEffect(() => { afterBoot(() => setTimeout(() => registerSW({
+    immediate: true,
+    // Buscar versión nueva cada vez que se vuelve a la app (y cada 30 min), no solo al abrirla.
+    onRegisteredSW(_url, reg) {
+      if (!reg) return;
+      const check = () => { if (navigator.onLine) void reg.update().catch(() => undefined); };
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      setInterval(check, 30 * 60_000);
+    },
+  }), 1500)); }, []);
   // Con la sesión abierta, bajar las demás pantallas para que cambiar de pestaña sea inmediato.
   useEffect(() => { if (user) afterBoot(() => setTimeout(prefetchPages, 800)); }, [user]);
 

@@ -72,13 +72,21 @@ export function PullToRefresh() {
   }, []);
 
   const shown = loading ? TRIGGER : pull;
+  // Toda la página baja con el dedo (como en las redes) y vuelve a su sitio al terminar.
+  const touching = !!st.current?.active;
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--ptr', `${shown}px`);
+    root.classList.toggle('ptr-anim', !touching);
+  }, [shown, touching]);
+  useEffect(() => () => { document.documentElement.style.removeProperty('--ptr'); }, []);
   if (!shown) return null;
   const ready = loading || pull >= TRIGGER;
   return (
     <div className="pointer-events-none fixed inset-x-0 z-20 flex justify-center" style={{ top: 'calc(env(safe-area-inset-top) + 3.5rem)' }} aria-live="polite">
       <div
-        className={clsx('ptr grid size-11 place-items-center rounded-full bg-white shadow-[var(--shadow-lift)] ring-1 ring-line/70', loading && 'is-loading', !st.current && 'ptr-settle')}
-        style={{ transform: `translateY(${shown - 30}px) scale(${0.6 + 0.4 * Math.min(1, shown / TRIGGER)})`, opacity: Math.min(1, shown / 40) }}
+        className={clsx('ptr grid size-11 place-items-center rounded-full bg-white shadow-[var(--shadow-lift)] ring-1 ring-line/70', loading && 'is-loading', !touching && 'ptr-settle')}
+        style={{ transform: `translateY(${Math.max(0, shown / 2 - 22)}px) scale(${0.6 + 0.4 * Math.min(1, shown / TRIGGER)})`, opacity: Math.min(1, shown / 40) }}
         role={loading ? 'status' : undefined}>
         <svg className="boot-code" viewBox="96 104 320 304" aria-hidden="true" style={{ width: 22 }}>
           <g className="boot-bars" style={{ fill: ready ? '#2b3a52' : '#6b7486' }}>

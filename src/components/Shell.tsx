@@ -273,7 +273,7 @@ export function Shell() {
         <PasskeyOffer />
         <PullToRefresh />
         {isAdmin && <ArchivePrompt />}
-        <main className={clsx('flex-1 pb-24 lg:pb-8', fullBleed ? '' : 'mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8')}>
+        <main style={{ marginTop: 'var(--ptr, 0px)' }} className={clsx('flex-1 pb-24 lg:pb-8', fullBleed ? '' : 'mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:pt-8')}>
           {/* La barra y el menú se quedan; solo el contenido entra con un fundido corto. */}
           <div key={loc.pathname} className="page-in">
             <Suspense fallback={<BootScreen />}><PunchGate><Outlet /></PunchGate></Suspense>
