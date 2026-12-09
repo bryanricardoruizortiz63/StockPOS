@@ -61,6 +61,11 @@ function useNav(isAdmin: boolean) {
   return NAV.map((g) => ({ ...g, items: g.items.filter((i) => (isAdmin ? !i.employee : !i.admin)) })).filter((g) => g.items.length);
 }
 
+/** Pantallas que puede ver esta persona (para escoger la de inicio). */
+export const navItemsFor = (isAdmin: boolean) => NAV.flatMap((g) => g.items).filter((i) => (isAdmin ? !i.employee : !i.admin) && i.to !== '/verificar');
+/** Pantalla con la que abre la app. */
+export const homeFor = (u: { role: string; prefs?: { home?: string } }) => u.prefs?.home ?? (u.role === 'admin' ? '/' : '/turno');
+
 export const MAX_TABS = 4;
 /** Las pestañas fijas de abajo en el teléfono (máximo 4 más "Más"): las que escogió la persona, o las de siempre. */
 function usePrimary(isAdmin: boolean) {

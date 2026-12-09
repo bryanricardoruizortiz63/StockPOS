@@ -1,7 +1,7 @@
 import { BootScreen } from './components/BootScreen';
 import { afterBoot, hideBoot } from './lib/boot';
 import { registerSW } from 'virtual:pwa-register';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from './lib/session';
 import { isSetUp } from './lib/setup';
@@ -12,7 +12,7 @@ import { ClockPage } from './pages/Clock';
 
 const CLOCK_KEY = 'stockpos.clockMode';
 const clockRemembered = () => { try { return localStorage.getItem(CLOCK_KEY) === '1'; } catch { return false; } };
-import { MorePage, Shell } from './components/Shell';
+import { homeFor, MorePage, Shell } from './components/Shell';
 import { LoginPage } from './pages/Login';
 import { SetupPage } from './pages/Setup';
 import { MfaPage } from './pages/Mfa';
@@ -83,6 +83,16 @@ export function App() {
 
   const loading = !ready || setUp === null || kiosk === undefined;
   useEffect(() => { if (!loading) hideBoot(); }, [loading]);
+  // Al abrir la app (o al entrar), ir a la pantalla de inicio de cada quien. Solo una vez: después
+  // "Vender" sigue siendo Vender.
+  const startedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || !user || mfaPending || !store || startedFor.current === user.id) return;
+    startedFor.current = user.id;
+    const home = homeFor(user);
+    if (loc.pathname === '/' && home !== '/') navigate(home, { replace: true });
+  }, [loading, user, mfaPending, store]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // El modo sin internet (service worker) baja ~3 MB: se prepara cuando la app ya se ve, no antes.
   useEffect(() => { afterBoot(() => setTimeout(() => registerSW({ immediate: true }), 1500)); }, []);
   // Con la sesión abierta, bajar las demás pantallas para que cambiar de pestaña sea inmediato.

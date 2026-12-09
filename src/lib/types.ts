@@ -55,6 +55,8 @@ export interface UserPrefs {
   hour12?: boolean;
   /** Pestañas de la barra de abajo en el teléfono (rutas, en orden). Vacío = las de siempre. */
   tabs?: string[];
+  /** Pantalla con la que abre la app. Por defecto: empleados en Mi turno, administradores en Vender. */
+  home?: string;
 }
 
 export interface Passkey {

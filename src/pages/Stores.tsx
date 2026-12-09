@@ -113,7 +113,7 @@ function StoreSheet({ store, onClose }: { store: Store | null; onClose: () => vo
         </Field>
         <div className="rounded-xl bg-cal px-4 py-3">
           <Checkbox label={<b>Pedir datos del cliente al vender</b>} checked={askCustomer} onChange={setAskCustomer} />
-          <p className="mt-1 pl-8 text-sm text-ink-2">Al empezar cada venta la caja pide el teléfono; si es nuevo, nombre, apellido y si acepta promociones. El empleado puede saltarlo.</p>
+          <p className="mt-1 pl-8 text-sm text-ink-2">Al cobrar, la caja pide el teléfono del cliente; si es nuevo, nombre, apellido y si acepta promociones. El empleado puede saltarlo.</p>
         </div>
         <Field label="Color"><FacadePicker value={color} onChange={setColor} /></Field>
         <Field label="Geocerca para ponchar" optional hint="Párate dentro de la tienda y fija la ubicación. Los ponches fuera del radio se rechazan.">

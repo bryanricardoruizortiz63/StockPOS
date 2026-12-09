@@ -6,7 +6,7 @@ import { Button, Checkbox, Field, Input, Sheet } from './ui';
 import { errMsg } from './toast';
 
 /**
- * Paso del cliente al empezar la venta: teléfono → si ya existe, sigue; si no, nombre y apellido.
+ * Paso del cliente al cobrar: teléfono → si ya existe, sigue; si no, nombre y apellido.
  * Siempre se puede saltar; nunca bloquea la caja.
  */
 export function CustomerStep({ open, onDone, onSkip }: { open: boolean; onDone: (c: FoundCustomer) => void; onSkip: () => void }) {
