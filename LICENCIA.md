@@ -1,6 +1,6 @@
 # Licencia y entrega al cliente
 
-Guía para el proveedor de StockPOS (tú). Los usuarios de la app no ven ni pueden cambiar nada de esto.
+Guía para el proveedor de StockPOS (tú). Para el cliente está [ENTREGA.md](ENTREGA.md). Los usuarios de la app no ven ni pueden cambiar nada de esto.
 
 ## 1. Licencia: prueba, pausa o permanente
 
