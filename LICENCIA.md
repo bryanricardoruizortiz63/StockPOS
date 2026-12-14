@@ -61,6 +61,25 @@ La pantalla de "crear el primer administrador" sale **solo una vez**, cuando el 
 - **Si el cliente es el dueño del negocio:** tú puedes quedarte como admin para dar soporte, o desactivarte en **Empleados**. Aunque te desactives, la licencia la sigues controlando tú desde Supabase.
 - **Los empleados:** los crea el cliente desde **Empleados › Añadir empleado**, con el rol Empleado y un PIN o contraseña.
 
-## 3. Un cliente nuevo con su propio negocio
+## 3. Si al admin se le olvida la contraseña
+
+**Si hay otro admin** (por ejemplo, tú): entra a **Más › Empleados**, toca al admin que la olvidó, ponle una contraseña temporal y guarda. Se la das por teléfono o en persona, y la cambia en **Más › Configuración**.
+
+**Si es el único admin:** se cambia desde Supabase › **SQL Editor**. Cambia el correo y la contraseña temporal (al menos 10 caracteres, con letras y números):
+```sql
+update auth.users
+set encrypted_password = extensions.crypt('Temporal2027x', extensions.gen_salt('bf')), updated_at = now()
+where email = 'correo.del.admin@ejemplo.com';
+```
+
+**Si además perdió el teléfono con Microsoft Authenticator**, bórrale la verificación. La próxima vez que entre, la app le pide escanear un QR nuevo:
+```sql
+delete from auth.mfa_factors
+where user_id = (select id from auth.users where email = 'correo.del.admin@ejemplo.com');
+```
+
+Por seguridad, la app no tiene "olvidé mi contraseña" por correo: en el login dice que se la pidan al administrador.
+
+## 4. Un cliente nuevo con su propio negocio
 
 Cada negocio separado necesita **su propio proyecto de Supabase y su propia copia publicada** de la app. Así sus datos y su licencia quedan aparte de los demás. En esa copia nueva, la primera vez que se abre el enlace sale la pantalla **"Configurar StockPOS"**. Ahí el cliente crea su administrador y su primera tienda. Si vas a montar uno, pídeme ayuda y lo preparo.
