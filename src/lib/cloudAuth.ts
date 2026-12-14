@@ -11,8 +11,12 @@ const MFA_DAY = (uid: string) => `stockpos.mfaDay.${uid}`;
 export const mfaDoneToday = (uid: string) => { try { return localStorage.getItem(MFA_DAY(uid)) === dayKey(); } catch { return false; } };
 export const markMfaToday = (uid: string) => { try { localStorage.setItem(MFA_DAY(uid), dayKey()); } catch { /* */ } };
 
+const SERVER_DOWN = 'El servidor no responde ahora mismo. Espera unos minutos e intenta otra vez; tus datos están guardados.';
+
 export async function loadProfile(uid: string): Promise<User | undefined> {
-  const { data } = await supabase.from('profiles').select('data').eq('id', uid).maybeSingle();
+  const { data, error } = await supabase.from('profiles').select('data').eq('id', uid).maybeSingle();
+  // Si el servidor falla (caído o reiniciándose) no es lo mismo que "no tienes acceso".
+  if (error) throw new Error(SERVER_DOWN);
   if (!data) return undefined;
   const profile = data.data as User;
   await db.users.put({ ...profile, [FROM_SERVER]: true } as User);
@@ -24,6 +28,7 @@ export async function cloudSignIn(email: string, password: string): Promise<User
   if (error || !data.user) {
     if (error?.message?.toLowerCase().includes('banned')) throw new Error('Esta cuenta está desactivada. Habla con tu administrador.');
     if (error && /fetch|network/i.test(error.message)) throw new Error('Sin conexión. Para entrar la primera vez necesitas internet.');
+    if (error && (error.status ?? 0) >= 500) throw new Error(SERVER_DOWN);
     throw new Error('Correo o contraseña incorrectos.');
   }
   return finishSignIn(data.user.id);
@@ -41,7 +46,7 @@ async function finishSignIn(uid: string): Promise<User> {
   const profile = await loadProfile(uid);
   if (!profile) {
     await supabase.auth.signOut({ scope: 'local' });
-    throw new Error('Tu cuenta no tiene acceso a StockPOS, o el período de prueba terminó.');
+    throw new Error('Tu cuenta no tiene acceso a StockPOS. Habla con tu administrador.');
   }
   if (profile.active === false) {
     await supabase.auth.signOut({ scope: 'local' });
