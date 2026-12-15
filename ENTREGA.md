@@ -18,14 +18,14 @@ Guarda en un lugar seguro los correos y contraseñas de tu cuenta de Supabase y 
 2. Instálala en el teléfono:
    - **iPhone:** Compartir › **Añadir a pantalla de inicio**.
    - **Android:** menú › **Instalar app**.
-3. Entra con tu correo y la contraseña temporal que te dio tu proveedor.
+3. Abre el correo de invitación y toca el enlace para escoger tu contraseña. Después entra con tu correo y esa contraseña.
 4. La app te pide activar **Microsoft Authenticator**. Instálalo, escanea el código QR y escribe el número de 6 dígitos. Los administradores confirman su identidad así una vez al día.
 5. Cambia tu contraseña en **Más › Configuración › Seguridad de tu cuenta**.
 6. Si quieres, activa **Face ID / huella** desde ahí mismo o en **Más › Preferencias**.
 
 ## 2. Tareas comunes
 
-- **Crear un empleado:** Más › **Empleados** › **Añadir empleado**. Pon su nombre, correo, tienda, sueldo por hora y un PIN o contraseña. Él entra con su correo y ese PIN.
+- **Crear un empleado:** Más › **Empleados** › **Añadir empleado**. Pon su nombre, correo, tienda y sueldo por hora. Con **Que escoja su propia contraseña** marcado, le llega un correo y él pone su contraseña o PIN; tú no la ves.
 - **Crear otro administrador:** en el mismo lugar, escoge el rol **Administrador**. Te recomendamos tener **al menos dos administradores**, por si uno pierde el acceso.
 - **Desactivar a alguien que ya no trabaja:** Más › Empleados › tócalo › **Desactivar**. Sus datos y documentos se conservan.
 - **Tiendas, IVU, color y ponches por NFC o QR:** Más › **Tiendas**.
@@ -35,9 +35,9 @@ Guarda en un lugar seguro los correos y contraseñas de tu cuenta de Supabase y 
 
 ## 3. Contraseñas y acceso
 
-- **Un empleado olvidó su PIN o contraseña:** un administrador entra a Más › Empleados › tócalo, le pone una nueva y guarda.
-- **Un administrador olvidó su contraseña:** otro administrador se la cambia desde Empleados, igual que a un empleado.
-- **El único administrador olvidó su contraseña:** entra a supabase.com › tu proyecto › **SQL Editor**, pega esto con el correo y una contraseña temporal (al menos 10 caracteres, con letras y números), y dale **Run**:
+- **Cualquiera que olvide su contraseña o PIN** (empleado o administrador): en la pantalla de entrar escribe su correo y toca **¿Olvidaste tu contraseña o PIN?**. Le llega un enlace para escoger una nueva. Si tiene Authenticator, se lo pide para confirmar.
+- **Mandarle el enlace a alguien:** Más › Empleados › tócalo › **Enviar enlace de contraseña**.
+- **Si no llega el correo**, un administrador le puede poner una contraseña desde Empleados, o en supabase.com › tu proyecto › **SQL Editor** (con el correo y una contraseña temporal de al menos 10 caracteres, con letras y números):
   ```sql
   update auth.users
   set encrypted_password = extensions.crypt('Temporal2027x', extensions.gen_salt('bf')), updated_at = now()

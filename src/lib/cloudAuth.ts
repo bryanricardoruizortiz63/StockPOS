@@ -120,7 +120,71 @@ export async function cloudCreateUser(input: Record<string, unknown>): Promise<U
   await db.users.put({ ...r.profile, [FROM_SERVER]: true } as User);
   return r.profile;
 }
-export const cloudSetPassword = (userId: string, password: string) => callFn('users', { action: 'set_password', userId, password });
+// ---------- Contraseña por correo (olvidé mi contraseña e invitaciones) ----------
+export const RESET_PATH = '/nueva-contrasena';
+const resetUrl = () => `${location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}${RESET_PATH}`;
+
+/**
+ * Manda el enlace para crear o cambiar la contraseña. No dice si el correo existe (para no revelar
+ * quién tiene cuenta); solo avisa si hay que esperar o si no hay internet.
+ */
+export async function sendPasswordLink(email: string) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: resetUrl() });
+  if (!error) return;
+  if (error.status === 429) throw new Error('Se mandaron muchos correos seguidos. Espera unos minutos e intenta otra vez.');
+  if (/fetch|network/i.test(error.message)) throw new Error('Sin conexión. Intenta de nuevo con internet.');
+  if ((error.status ?? 0) >= 500) throw new Error('No se pudo enviar el correo ahora mismo. Intenta más tarde.');
+}
+
+/** Una contraseña al azar que nadie ve: la persona pone la suya con el enlace del correo. */
+function randomSecret() {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(28)), (b) => a[b % a.length]).join('') + '7a';
+}
+
+/** Crea la cuenta y le manda el correo para que la persona escoja su propia contraseña. */
+export async function cloudInviteUser(input: Record<string, unknown> & { email: string }): Promise<User> {
+  const profile = await cloudCreateUser({ ...input, password: randomSecret() });
+  try { await sendPasswordLink(input.email); }
+  catch { throw new Error(`Se creó la cuenta, pero no salió el correo. Ábrela en Empleados y toca "Enviar enlace de contraseña".`); }
+  return profile;
+}
+
+/** Desde el enlace del correo: abre la sesión (formato token_hash o el del enlace normal). */
+export async function openRecoverySession(): Promise<boolean> {
+  const q = new URLSearchParams(location.search);
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (q.get('error_description') || h.get('error_description')) return false;
+  const tokenHash = q.get('token_hash');
+  if (tokenHash) {
+    const type = (q.get('type') === 'invite' ? 'invite' : 'recovery') as 'invite' | 'recovery';
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+    if (error) return false;
+  }
+  // El enlace normal trae la sesión en el # y la librería la abre sola al cargar.
+  const { data } = await supabase.auth.getSession();
+  history.replaceState(null, '', location.pathname);
+  return !!data.session;
+}
+
+/** Guarda la contraseña nueva. Si la cuenta usa Authenticator, Supabase pide el código primero. */
+export async function setOwnPassword(password: string, totp?: string): Promise<'ok' | 'need_code'> {
+  let { error } = await supabase.auth.updateUser({ password });
+  if (error && /aal2|insufficient_aal/i.test(`${(error as { code?: string }).code} ${error.message}`)) {
+    if (!totp) return 'need_code';
+    const factor = await totpFactor();
+    const { data } = await supabase.auth.getUser();
+    if (!factor || !data.user) throw new Error('No se pudo verificar el código. Pide un enlace nuevo.');
+    await verifyTotpCode(factor.id, totp, data.user.id);
+    ({ error } = await supabase.auth.updateUser({ password }));
+  }
+  if (!error) return 'ok';
+  if ((error as { code?: string }).code === 'same_password') throw new Error('Esa es la contraseña que ya tenías. Escoge otra.');
+  if (/weak|short/i.test(error.message)) throw new Error('Esa contraseña es muy débil. Usa al menos 10 caracteres con letras y números.');
+  throw new Error('No se pudo guardar. El enlace pudo haber vencido: pide uno nuevo.');
+}
+
+export const cloudSetPassword =(userId: string, password: string) => callFn('users', { action: 'set_password', userId, password });
 export async function cloudSetActive(userId: string, active: boolean) {
   await callFn('users', { action: 'set_active', userId, active });
   const u = await db.users.get(userId);

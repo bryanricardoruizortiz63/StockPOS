@@ -5,7 +5,7 @@ import { db } from '../lib/db';
 import { useActive } from '../lib/session';
 import { createUser, setPassword, setPin, validatePassword } from '../lib/auth';
 import { CLOUD } from '../lib/config';
-import { cloudCreateUser, cloudSetActive, cloudSetPassword } from '../lib/cloudAuth';
+import { cloudCreateUser, cloudInviteUser, cloudSetActive, cloudSetPassword, sendPasswordLink } from '../lib/cloudAuth';
 
 /** En la nube el PIN es la contraseña de Supabase: mínimo 6 dígitos. */
 const PIN_RE = CLOUD ? /^\d{6,8}$/ : /^\d{4,8}$/;
@@ -80,6 +80,8 @@ function AddEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
   const toast = useToast();
   const [f, setF] = useState({ name: '', email: '', position: '', hireDate: '', pin: '', password: '', weeklyHours: '40' });
   const [role, setRole] = useState<Role>('employee');
+  // En la nube, por defecto la persona escoge su propia contraseña con un enlace por correo.
+  const [invite, setInvite] = useState(CLOUD);
   const [rate, setRate] = useState<number | undefined>();
   const [storeIds, setStoreIds] = useState([store.id]);
   const [err, setErr] = useState<string | null>(null);
@@ -90,12 +92,16 @@ function AddEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
     try {
       if (!f.name.trim() || !f.email.trim()) throw new Error('Nombre y correo son obligatorios.');
       if (!storeIds.length) throw new Error('Asigna al menos una tienda.');
-      if (role === 'admin' || f.password) { const e = validatePassword(f.password); if (e) throw new Error(e); }
-      if (role === 'employee' && !f.pin && !f.password) throw new Error('Dale un PIN o una contraseña para entrar.');
-      if (f.pin && !PIN_RE.test(f.pin)) throw new Error(`El PIN debe tener ${PIN_HINT.replace('.', '')}`);
-      if (CLOUD) await cloudCreateUser({ name: f.name, email: f.email, role, storeIds, position: f.position || undefined, hireDate: f.hireDate || undefined, password: f.password || f.pin, hourlyRate: rate ?? 0, weeklyHours: Number(f.weeklyHours) || 40 });
+      const byEmail = CLOUD && invite;
+      if (!byEmail) {
+        if (role === 'admin' || f.password) { const e = validatePassword(f.password); if (e) throw new Error(e); }
+        if (role === 'employee' && !f.pin && !f.password) throw new Error('Dale un PIN o una contraseña para entrar.');
+        if (f.pin && !PIN_RE.test(f.pin)) throw new Error(`El PIN debe tener ${PIN_HINT.replace('.', '')}`);
+      }
+      if (byEmail) await cloudInviteUser({ name: f.name, email: f.email, role, storeIds, position: f.position || undefined, hireDate: f.hireDate || undefined, hourlyRate: rate ?? 0, weeklyHours: Number(f.weeklyHours) || 40 });
+      else if (CLOUD) await cloudCreateUser({ name: f.name, email: f.email, role, storeIds, position: f.position || undefined, hireDate: f.hireDate || undefined, password: f.password || f.pin, hourlyRate: rate ?? 0, weeklyHours: Number(f.weeklyHours) || 40 });
       else await createUser({ name: f.name, email: f.email, role, storeIds, position: f.position || undefined, hireDate: f.hireDate || undefined, pin: f.pin || undefined, password: f.password || undefined, hourlyRate: rate ?? 0, weeklyHours: Number(f.weeklyHours) || 40 });
-      toast(`${f.name} añadido`);
+      toast(byEmail ? `${f.name} añadido. Le llegó un correo para escoger su contraseña.` : `${f.name} añadido`);
       setF({ name: '', email: '', position: '', hireDate: '', pin: '', password: '', weeklyHours: '40' }); setRate(undefined);
       onClose();
     } catch (e) { setErr(errMsg(e)); }
@@ -109,8 +115,12 @@ function AddEmployee({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Field label="Puesto" htmlFor="ap" optional><Input id="ap" value={f.position} onChange={set('position')} placeholder="Cajero" /></Field>
         <Field label="Fecha de empleo" htmlFor="ah" optional><Input id="ah" type="date" value={f.hireDate} onChange={set('hireDate')} /></Field>
         <Field label="Rol" htmlFor="ar"><Select id="ar" value={role} onChange={(e) => setRole(e.target.value as Role)}><option value="employee">Empleado</option><option value="admin">Administrador</option></Select></Field>
-        {role === 'employee' && <Field label="PIN para entrar" htmlFor="api" hint={PIN_HINT}><Input id="api" inputMode="numeric" value={f.pin} onChange={set('pin')} className="num" /></Field>}
-        <Field label="Contraseña" htmlFor="apw" optional={role === 'employee'} hint="Mínimo 10 caracteres con letras y números."><PasswordInput id="apw" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
+        {CLOUD && <div className="sm:col-span-2"><Checkbox checked={invite} onChange={setInvite}
+          label={<span><span className="font-semibold">Que escoja su propia contraseña</span><span className="block text-sm text-ink-2">Le llega un correo con un enlace. Tú no ves ni manejas su contraseña.</span></span>} /></div>}
+        {!(CLOUD && invite) && <>
+          {role === 'employee' && <Field label="PIN para entrar" htmlFor="api" hint={PIN_HINT}><Input id="api" inputMode="numeric" value={f.pin} onChange={set('pin')} className="num" /></Field>}
+          <Field label="Contraseña" htmlFor="apw" optional={role === 'employee'} hint="Mínimo 10 caracteres con letras y números."><PasswordInput id="apw" autoComplete="new-password" value={f.password} onChange={set('password')} /></Field>
+        </>}
         {role === 'employee' && <>
           <Field label="Paga por hora" htmlFor="ara"><MoneyInput id="ara" value={rate} onChange={setRate} /></Field>
           <Field label="Horas por semana" htmlFor="awh"><Input id="awh" inputMode="numeric" value={f.weeklyHours} onChange={set('weeklyHours')} className="num" /></Field>
@@ -141,6 +151,12 @@ function EditEmployee({ user, onClose }: { user: User; onClose: () => void }) {
       toast('Cambios guardados'); onClose();
     } catch (e) { toast(errMsg(e), 'bad'); }
   }
+  const [sending, setSending] = useState(false);
+  async function sendLink() {
+    setSending(true);
+    try { await sendPasswordLink(user.email); toast(`Le llegó un correo a ${user.email} para escoger su contraseña.`); }
+    catch (e) { toast(errMsg(e), 'bad'); } finally { setSending(false); }
+  }
   async function toggleActive() {
     if (user.id === me.id) return toast('No puedes desactivar tu propia cuenta.', 'bad');
     try {
@@ -160,6 +176,12 @@ function EditEmployee({ user, onClose }: { user: User; onClose: () => void }) {
         <Field label="Nueva contraseña" htmlFor="epw" optional><PasswordInput id="epw" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
       </div>
       <div className="mt-5"><Field label="Tiendas"><StorePicker value={storeIds} onChange={setStoreIds} /></Field></div>
+      {CLOUD && user.active && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Button size="sm" variant="secondary" busy={sending} onClick={sendLink}>Enviar enlace de contraseña</Button>
+          <p className="text-sm text-ink-2">Le llega un correo para que escoja una contraseña nueva él mismo.</p>
+        </div>
+      )}
       {user.role === 'employee' && <DocPinRow employeeId={user.id} />}
       <p className="mt-5 text-sm text-ink-2">La paga, horas y deducciones se cambian seleccionando al empleado en la lista y tocando “Editar seleccionados”.</p>
     </Sheet>
