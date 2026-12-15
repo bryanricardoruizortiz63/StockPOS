@@ -6,7 +6,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { useSession } from './lib/session';
 import { isSetUp } from './lib/setup';
 import { CLOUD } from './lib/config';
-import { needsSetup } from './lib/cloudAuth';
+import { needsSetup, RESET_PATH } from './lib/cloudAuth';
 import { thisKiosk, type KioskDevice } from './lib/kioskDevice';
 import { ClockPage } from './pages/Clock';
 
@@ -14,6 +14,7 @@ const CLOCK_KEY = 'stockpos.clockMode';
 const clockRemembered = () => { try { return localStorage.getItem(CLOCK_KEY) === '1'; } catch { return false; } };
 import { homeFor, MorePage, Shell } from './components/Shell';
 import { LoginPage } from './pages/Login';
+import { ResetPasswordPage } from './pages/ResetPassword';
 import { SetupPage } from './pages/Setup';
 import { MfaPage } from './pages/Mfa';
 import { PosPage } from './pages/Pos';
@@ -107,6 +108,8 @@ export function App() {
   // Con la sesión abierta, bajar las demás pantallas para que cambiar de pestaña sea inmediato.
   useEffect(() => { if (user) afterBoot(() => setTimeout(prefetchPages, 800)); }, [user]);
 
+  // Enlace del correo para crear o cambiar la contraseña: va antes que todo lo demás.
+  if (CLOUD && loc.pathname === RESET_PATH) return <ResetPasswordPage />;
   if (loc.pathname === '/verificar' && !user) return <VerifyPage standalone />;
   // Tableta autorizada en modo reloj: no necesita sesión y vuelve sola al reloj si se reinicia.
   if (kiosk && (clock || loc.pathname === '/reloj')) {

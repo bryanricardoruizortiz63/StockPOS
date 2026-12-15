@@ -7,7 +7,7 @@ import { accountPasskeysAvailable, biometricsAvailable, passkeyError, passkeyHer
 import { useSession } from '../lib/session';
 import { AuthLayout } from './AuthLayout';
 import { CLOUD } from '../lib/config';
-import { cloudPasskeySignIn, cloudSignIn } from '../lib/cloudAuth';
+import { cloudPasskeySignIn, cloudSignIn, sendPasswordLink } from '../lib/cloudAuth';
 import type { KioskDevice } from '../lib/kioskDevice';
 import { Clock } from 'lucide-react';
 
@@ -18,6 +18,7 @@ export function LoginPage({ kiosk, onClock }: { kiosk?: KioskDevice; onClock?: (
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'pw' | 'bio' | null>(null);
   const [bio, setBio] = useState(false);
+  const [forgot, setForgot] = useState<'idle' | 'busy' | 'sent'>('idle');
   useEffect(() => { void (CLOUD ? accountPasskeysAvailable() : biometricsAvailable()).then(setBio); }, []);
   // En un equipo donde ya se usó Face ID / huella, ese botón va primero.
   const bioFirst = CLOUD && bio && passkeyHere();
@@ -37,6 +38,12 @@ export function LoginPage({ kiosk, onClock }: { kiosk?: KioskDevice; onClock?: (
     try { const u = CLOUD ? await cloudPasskeySignIn() : await loginWithPasskey(email); if (!CLOUD) remember(); signIn(u); }
     catch (err) { setError(CLOUD ? passkeyError(err) : errMsg(err)); }
     finally { setBusy(null); }
+  }
+  async function forgotPassword() {
+    if (!email.trim()) return setError('Escribe tu correo arriba y vuelve a tocar “¿Olvidaste tu contraseña?”.');
+    setError(null); setForgot('busy');
+    try { await sendPasswordLink(email); remember(); setForgot('sent'); }
+    catch (err) { setError(errMsg(err)); setForgot('idle'); }
   }
   const bioButton = bio && (
     <Button type="button" size="lg" variant={bioFirst ? 'primary' : 'secondary'} busy={busy === 'bio'} onClick={withBio} icon={<Fingerprint className="size-5" />}>
@@ -72,7 +79,9 @@ export function LoginPage({ kiosk, onClock }: { kiosk?: KioskDevice; onClock?: (
         {error && !bioFirst && <p className="text-sm font-medium text-bad" role="alert">{error}</p>}
         <Button type="submit" size="lg" variant={bioFirst ? 'secondary' : 'primary'} busy={busy === 'pw'}>Entrar</Button>
         {!bioFirst && bioButton}
-        <p className="text-sm text-ink-2">¿Olvidaste tu contraseña? Pide al administrador que la cambie desde Empleados.</p>
+        {!CLOUD ? <p className="text-sm text-ink-2">¿Olvidaste tu contraseña? Pide al administrador que la cambie desde Empleados.</p>
+          : forgot === 'sent' ? <p className="rounded-xl bg-cal px-4 py-3 text-sm text-ink-2" role="status">Si ese correo tiene cuenta, te llegó un enlace para escoger una contraseña nueva. Revisa también “Spam”. Vence en poco tiempo.</p>
+          : <button type="button" onClick={forgotPassword} disabled={forgot === 'busy'} className="self-start text-sm font-semibold text-ink-2 underline underline-offset-2 disabled:opacity-50">{forgot === 'busy' ? 'Enviando…' : '¿Olvidaste tu contraseña o PIN?'}</button>}
       </form>
     </AuthLayout>
   );
