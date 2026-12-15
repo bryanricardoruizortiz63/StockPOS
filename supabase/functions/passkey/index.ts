@@ -7,7 +7,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { admin, caller, handler, HttpError, json, requireLicense } from '../_shared/common.ts';
 
-const ORIGINS = ['https://bryanricardoruizortiz63.github.io',
+const ORIGINS = ['https://bryanricardoruizortiz63.github.io', 'https://stockpos.pages.dev',
   ...(Deno.env.get('PASSKEY_ORIGINS') ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
 // localhost sirve para probar: una llave de localhost solo la puede crear el dueño de la cuenta ya dentro.
 const allowedOrigin = (o: string) => ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
